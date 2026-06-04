@@ -1,0 +1,124 @@
+.bm-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.bm-card {
+  background: white;
+  border-radius: 12px;
+  width: 440px;
+  max-width: 95vw;
+  max-height: 90vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.bm-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem 1.25rem;
+  border-bottom: 0.5px solid #e5e4de;
+}
+
+.bm-header h3 { font-size: 1rem; font-weight: 500; margin: 0; }
+.bm-close { background: none; border: none; font-size: 16px; cursor: pointer; color: #888; }
+
+.bm-body {
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bm-tipo-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.bm-tipo-btn {
+  padding: 10px;
+  border: 0.5px solid #d0cfc7;
+  border-radius: 8px;
+  background: white;
+  cursor: pointer;
+  font-size: 13px;
+  color: #5f5e5a;
+  transition: all 0.2s;
+}
+
+.bm-tipo-btn:hover { border-color: #1D9E75; color: #1D9E75; }
+.bm-tipo-btn.active { background: #E1F5EE; border-color: #1D9E75; color: #0F6E56; font-weight: 500; }
+
+.bm-body label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: #5f5e5a;
+}
+
+.bm-body input,
+.bm-body select {
+  padding: 8px 10px;
+  border: 0.5px solid #d0cfc7;
+  border-radius: 8px;
+  font-size: 14px;
+  font-family: inherit;
+}
+
+.bm-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.bm-optional {
+  font-size: 11px;
+  color: #b4b2a9;
+  font-weight: 400;
+}
+
+.bm-error {
+  margin: 0;
+  padding: 8px 12px;
+  background: #fcebeb;
+  color: #a32d2d;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.bm-footer {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  padding: 1rem 1.25rem;
+  border-top: 0.5px solid #e5e4de;
+}
+
+.btn-primary {
+  background: #185FA5;
+  color: white;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.btn-secondary {
+  background: white;
+  border: 0.5px solid #d0cfc7;
+  padding: 8px 16px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 14px;
+}

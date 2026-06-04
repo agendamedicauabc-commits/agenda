@@ -1,0 +1,88 @@
+.bloqueos-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bloqueos-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.bloqueos-hint  { font-size: 13px; color: #888780; margin: 0; }
+.bloqueos-empty { font-size: 13px; color: #888; }
+
+.bloqueos-section-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: #b4b2a9;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin: 4px 0 0;
+}
+
+.pasados-label { margin-top: 12px; }
+
+.bloqueo-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 0.5px solid #e5e4de;
+  border-radius: 8px;
+  background: white;
+}
+
+.bloqueo-faded { opacity: 0.5; }
+
+.bloqueo-main  { display: flex; flex-direction: column; gap: 3px; flex: 1; }
+
+.bloqueo-fechas {
+  font-size: 14px;
+  font-weight: 500;
+  color: #2c2c2a;
+}
+
+.bloqueo-meta  { display: flex; gap: 6px; font-size: 12px; color: #888780; }
+.bloqueo-tipo  { color: #5f5e5a; }
+.bloqueo-notas { color: #b4b2a9; }
+
+.bloqueo-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.bloqueo-motivo-badge {
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  text-transform: capitalize;
+}
+
+.bloqueo-delete {
+  background: none;
+  border: none;
+  color: #b4b2a9;
+  cursor: pointer;
+  font-size: 13px;
+  padding: 4px;
+  border-radius: 4px;
+  line-height: 1;
+}
+
+.bloqueo-delete:hover { color: #a32d2d; background: #fcebeb; }
+
+.btn-primary {
+  background: #185FA5;
+  color: white;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 14px;
+}

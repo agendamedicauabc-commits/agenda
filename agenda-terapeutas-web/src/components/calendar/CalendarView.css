@@ -1,0 +1,348 @@
+.calendar-wrapper {
+  background: white;
+
+  border: 1px solid var(--border);
+
+  border-radius: 24px;
+
+  padding: 24px;
+
+  box-shadow: var(--shadow);
+}
+
+/* ========================================= */
+/* Toolbar */
+/* ========================================= */
+
+.calendar-toolbar {
+  display: flex;
+
+  justify-content: space-between;
+
+  align-items: center;
+
+  margin-bottom: 20px;
+}
+
+.calendar-toolbar h2 {
+  font-size: 28px;
+
+  font-weight: 700;
+
+  color: var(--text-primary);
+}
+
+.calendar-filters {
+  display: flex;
+
+  align-items: center;
+
+  gap: 12px;
+}
+
+.calendar-filters label {
+  color: var(--text-secondary);
+
+  font-size: 14px;
+}
+
+.calendar-filters select {
+  height: 44px;
+
+  padding: 0 14px;
+
+  border-radius: 14px;
+
+  border: 1px solid var(--border);
+
+  background: white;
+
+  font-size: 14px;
+}
+
+/* ========================================= */
+/* React Big Calendar */
+/* ========================================= */
+
+.rbc-calendar {
+  border: none;
+}
+
+.rbc-header {
+  padding: 14px;
+
+  border-bottom: 1px solid var(--border);
+
+  font-weight: 600;
+
+  color: var(--text-primary);
+
+  background: #fafbff;
+}
+
+.rbc-month-view,
+.rbc-time-view {
+  border: 1px solid var(--border);
+
+  border-radius: 20px;
+
+  overflow: hidden;
+}
+
+/* ========================================= */
+/* Toolbar interna */
+/* ========================================= */
+
+.rbc-toolbar {
+  margin-bottom: 18px;
+}
+
+.rbc-toolbar-label {
+  font-size: 20px;
+
+  font-weight: 600;
+
+  color: var(--text-primary);
+}
+
+.rbc-toolbar button {
+  border: 1px solid var(--border);
+
+  background: white;
+
+  border-radius: 12px;
+
+  padding: 8px 14px;
+
+  transition: all .2s ease;
+
+  color: var(--text-primary);
+}
+
+.rbc-toolbar button:hover {
+  background: #eef2ff;
+
+  border-color: var(--primary);
+}
+
+.rbc-toolbar button.rbc-active {
+  background: var(--primary);
+
+  border-color: var(--primary);
+
+  color: white;
+}
+
+/* ========================================= */
+/* Hora actual */
+/* ========================================= */
+
+.rbc-current-time-indicator {
+  background: #ef4444;
+
+  height: 2px;
+}
+
+/* ========================================= */
+/* Hoy */
+/* ========================================= */
+
+.rbc-today {
+  background: #f5f7ff;
+}
+
+/* ========================================= */
+/* Celdas */
+/* ========================================= */
+
+.rbc-time-content {
+  border-top: 1px solid var(--border);
+}
+
+.rbc-time-slot {
+  color: #94a3b8;
+
+  font-size: 12px;
+}
+
+.rbc-timeslot-group {
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.rbc-day-slot .rbc-time-slot {
+  border-top: 1px solid #f8fafc;
+}
+
+/* ========================================= */
+/* Eventos */
+/* ========================================= */
+
+.rbc-event {
+  border: none !important;
+
+  border-radius: 12px !important;
+
+  padding: 4px 8px !important;
+
+  font-size: 13px;
+
+  font-weight: 500;
+
+  box-shadow:
+    0 4px 10px rgba(0,0,0,.08);
+}
+
+.rbc-event-content {
+  white-space: normal;
+}
+
+/* Pendiente */
+
+.rbc-event.event-pendiente {
+  background: #93c5fd !important;
+
+  color: #1e3a8a;
+}
+
+/* Confirmada */
+
+.rbc-event.event-confirmada {
+  background: #86efac !important;
+
+  color: #14532d;
+}
+
+/* Cancelada */
+
+.rbc-event.event-cancelada {
+  background: #e5e7eb !important;
+
+  color: #374151;
+}
+
+/* Completada */
+
+.rbc-event.event-completada {
+  background: #c4b5fd !important;
+
+  color: #4c1d95;
+}
+
+/* ========================================= */
+/* Slots bloqueados */
+/* ========================================= */
+
+.slot-blocked {
+  background: #f8fafc !important;
+}
+
+/* ========================================= */
+/* Popup Nueva cita / Bloqueo */
+/* ========================================= */
+
+.slot-menu-overlay {
+  position: fixed;
+
+  inset: 0;
+
+  background: rgba(15,23,42,.45);
+
+  backdrop-filter: blur(4px);
+
+  display: flex;
+
+  justify-content: center;
+
+  align-items: center;
+
+  z-index: 9999;
+}
+
+.slot-menu-card {
+  background: white;
+
+  width: 320px;
+
+  border-radius: 24px;
+
+  padding: 24px;
+
+  border: 1px solid var(--border);
+
+  box-shadow:
+    0 25px 50px rgba(15,23,42,.18);
+
+  display: flex;
+
+  flex-direction: column;
+
+  gap: 12px;
+}
+
+.slot-menu-fecha {
+  color: var(--text-secondary);
+
+  font-size: 14px;
+
+  margin-bottom: 10px;
+}
+
+.slot-menu-btn {
+  border: 1px solid var(--border);
+
+  background: white;
+
+  border-radius: 14px;
+
+  padding: 14px;
+
+  text-align: left;
+
+  font-size: 14px;
+
+  cursor: pointer;
+
+  transition: all .2s ease;
+}
+
+.slot-menu-btn:hover {
+  background: #eef2ff;
+
+  border-color: var(--primary);
+}
+
+.slot-menu-btn-bloqueo:hover {
+  background: #fff7ed;
+
+  border-color: #fb923c;
+}
+
+/* ========================================= */
+/* Responsive */
+/* ========================================= */
+
+@media (max-width: 768px) {
+  .calendar-toolbar {
+    flex-direction: column;
+
+    align-items: flex-start;
+
+    gap: 12px;
+  }
+
+  .calendar-wrapper {
+    padding: 16px;
+  }
+
+  .rbc-toolbar {
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 10px;
+  }
+
+  .slot-menu-card {
+    width: 90%;
+  }
+}

@@ -1,0 +1,282 @@
+.td-wrapper {
+  padding: 1.5rem;
+  max-width: 780px;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.td-loading { padding: 2rem; color: #888; }
+
+.td-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.td-back {
+  background: none;
+  border: none;
+  font-size: 15px;
+  color: #1D9E75;
+  cursor: pointer;
+  padding: 4px 0;
+  flex-shrink: 0;
+}
+
+.td-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+}
+
+.td-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 500;
+  flex-shrink: 0;
+}
+
+.td-title h2  { font-size: 1.1rem; font-weight: 500; margin: 0; }
+.td-sub       { font-size: 12px; color: #888780; }
+
+.td-header-actions { display: flex; gap: 8px; }
+
+.btn-edit {
+  background: white;
+  border: 0.5px solid #d0cfc7;
+  padding: 7px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.btn-toggle-activo {
+  padding: 7px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  cursor: pointer;
+  border: 0.5px solid;
+}
+
+.btn-desactivar { border-color: #f09595; color: #a32d2d; background: white; }
+.btn-activar    { border-color: #9FE1CB; color: #0F6E56; background: white; }
+
+/* Stats */
+.td-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+.td-stat {
+  background: white;
+  border: 0.5px solid #e5e4de;
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.td-stat-num   { font-size: 22px; font-weight: 500; color: #2c2c2a; }
+.td-stat-label { font-size: 12px; color: #888780; }
+.td-stat-badge { font-size: 13px; font-weight: 500; padding: 2px 0; }
+
+.badge-activo   { color: #0F6E56; }
+.badge-inactivo { color: #888780; }
+
+/* Tabs */
+.td-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 0.5px solid #e5e4de;
+}
+
+.td-tab {
+  background: none;
+  border: none;
+  padding: 8px 16px;
+  font-size: 13px;
+  cursor: pointer;
+  color: #888780;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -0.5px;
+  border-radius: 0;
+}
+
+.td-tab.active {
+  color: #1D9E75;
+  border-bottom-color: #1D9E75;
+  font-weight: 500;
+}
+
+/* Card contenedor */
+.td-card {
+  background: white;
+  border: 0.5px solid #e5e4de;
+  border-radius: 12px;
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.td-empty { font-size: 13px; color: #888; margin: 0; }
+
+/* Datos personales */
+.td-datos { display: flex; flex-direction: column; gap: 10px; }
+.td-dato-row  { display: flex; gap: 12px; font-size: 14px; }
+.td-dato-label{ color: #888780; min-width: 110px; flex-shrink: 0; }
+.td-dato-value{ color: #2c2c2a; }
+
+/* Formulario edición */
+.td-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.td-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: #5f5e5a;
+}
+
+.td-form input {
+  padding: 8px 10px;
+  border: 0.5px solid #d0cfc7;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.td-form-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 4px;
+}
+
+/* Horarios */
+.td-horarios-hint {
+  font-size: 13px;
+  color: #888780;
+  margin: 0;
+}
+
+.td-horarios-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.td-horario-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 0.5px solid #e5e4de;
+  gap: 12px;
+  transition: background 0.1s;
+}
+
+.hor-activo   { background: #f5fdf9; border-color: #9FE1CB; }
+.hor-inactivo { background: #fafaf8; }
+
+.hor-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  min-width: 110px;
+}
+
+.hor-dia {
+  font-size: 14px;
+  font-weight: 500;
+  color: #2c2c2a;
+}
+
+.hor-rango {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hor-rango select {
+  padding: 6px 8px;
+  border: 0.5px solid #d0cfc7;
+  border-radius: 8px;
+  font-size: 13px;
+  background: white;
+}
+
+.hor-rango-disabled select { opacity: 0.4; }
+.hor-sep { font-size: 13px; color: #b4b2a9; }
+
+.td-save-hor { align-self: flex-start; margin-top: 4px; }
+
+/* Citas */
+.td-cita-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 0.5px solid #f0efe9;
+  gap: 12px;
+}
+
+.td-cita-row:last-child { border-bottom: none; }
+.cita-pasada { opacity: 0.6; }
+
+.td-cita-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.td-cita-fecha   { font-size: 14px; font-weight: 500; color: #2c2c2a; }
+.td-cita-hora    { font-size: 13px; color: #5f5e5a; }
+.td-cita-paciente{ font-size: 12px; color: #888780; }
+
+.cita-badge {
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.cb-pendiente  { background: #E6F1FB; color: #185FA5; }
+.cb-confirmada { background: #E1F5EE; color: #0F6E56; }
+.cb-cancelada  { background: #F1EFE8; color: #5F5E5A; }
+.cb-completada { background: #EEEDFE; color: #534AB7; }
+
+/* Botones compartidos */
+.btn-primary {
+  background: #185FA5;
+  color: white;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.btn-secondary {
+  background: white;
+  border: 0.5px solid #d0cfc7;
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}

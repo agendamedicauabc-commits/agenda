@@ -1,0 +1,345 @@
+.dashboard-container {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+/* ========================================= */
+/* Header */
+/* ========================================= */
+
+.dashboard-header {
+  display: flex;
+
+  justify-content: space-between;
+
+  align-items: center;
+
+  gap: 20px;
+
+  background: white;
+
+  border: 1px solid var(--border);
+
+  border-radius: 24px;
+
+  padding: 24px;
+
+  box-shadow: var(--shadow);
+}
+
+.dashboard-header h2 {
+  font-size: 28px;
+
+  font-weight: 700;
+
+  color: var(--text-primary);
+
+  margin: 0;
+}
+
+.dashboard-actions {
+  display: flex;
+
+  gap: 12px;
+}
+
+/* ========================================= */
+/* Botones */
+/* ========================================= */
+
+.btn-refresh,
+.btn-danger {
+  border: none;
+
+  border-radius: 14px;
+
+  padding: 12px 18px;
+
+  font-size: 14px;
+
+  font-weight: 600;
+
+  cursor: pointer;
+
+  transition: all .2s ease;
+}
+
+.btn-refresh {
+  background: var(--primary);
+
+  color: white;
+
+  box-shadow:
+    0 8px 20px rgba(124,140,248,.25);
+}
+
+.btn-refresh:hover {
+  transform: translateY(-1px);
+
+  background: var(--primary-hover);
+}
+
+.btn-danger {
+  background: #fff1f2;
+
+  color: #be123c;
+}
+
+.btn-danger:hover {
+  background: #ffe4e6;
+}
+
+.btn-delete-row {
+  border: none;
+
+  background: #fff7ed;
+
+  color: #c2410c;
+
+  border-radius: 10px;
+
+  padding: 6px 10px;
+
+  cursor: pointer;
+
+  font-size: 12px;
+}
+
+/* ========================================= */
+/* Error */
+/* ========================================= */
+
+.dashboard-error {
+  background: #fff1f2;
+
+  color: #be123c;
+
+  padding: 16px;
+
+  border-radius: 16px;
+
+  border: 1px solid #fecdd3;
+}
+
+/* ========================================= */
+/* Loading */
+/* ========================================= */
+
+.dashboard-loading {
+  background: white;
+
+  border: 1px solid var(--border);
+
+  border-radius: 24px;
+
+  padding: 40px;
+
+  text-align: center;
+
+  color: var(--text-secondary);
+
+  box-shadow: var(--shadow);
+}
+
+/* ========================================= */
+/* Grid */
+/* ========================================= */
+
+.dashboard-tables {
+  display: grid;
+
+  gap: 24px;
+}
+
+/* ========================================= */
+/* Cards */
+/* ========================================= */
+
+.table-section {
+  background: white;
+
+  border: 1px solid var(--border);
+
+  border-radius: 24px;
+
+  overflow: hidden;
+
+  box-shadow: var(--shadow);
+}
+
+.table-section h3 {
+  margin: 0;
+
+  padding: 20px 24px;
+
+  font-size: 18px;
+
+  font-weight: 700;
+
+  border-bottom: 1px solid var(--border);
+
+  background: #fafbff;
+}
+
+/* ========================================= */
+/* Sin registros */
+/* ========================================= */
+
+.empty-table {
+  padding: 40px;
+
+  text-align: center;
+
+  color: var(--text-secondary);
+}
+
+/* ========================================= */
+/* Tabla */
+/* ========================================= */
+
+.data-table {
+  width: 100%;
+
+  border-collapse: collapse;
+}
+
+.data-table thead {
+  background: #fafbff;
+}
+
+.data-table th {
+  padding: 14px 20px;
+
+  font-size: 12px;
+
+  text-transform: uppercase;
+
+  letter-spacing: .5px;
+
+  color: var(--text-secondary);
+
+  border-bottom: 1px solid var(--border);
+}
+
+.data-table td {
+  padding: 16px 20px;
+
+  border-bottom: 1px solid #f1f5f9;
+
+  color: var(--text-primary);
+
+  font-size: 14px;
+}
+
+.data-table tbody tr {
+  transition: background .2s ease;
+}
+
+.data-table tbody tr:hover {
+  background: #fafbff;
+}
+
+.data-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* ========================================= */
+/* UUID */
+/* ========================================= */
+
+.cell-monospace {
+  font-family:
+    JetBrains Mono,
+    Consolas,
+    monospace;
+
+  font-size: 12px;
+
+  color: var(--primary);
+
+  font-weight: 500;
+}
+
+/* ========================================= */
+/* Scroll horizontal */
+/* ========================================= */
+
+.table-section {
+  overflow-x: auto;
+}
+
+/* ========================================= */
+/* Estadísticas superiores */
+/* ========================================= */
+
+.dashboard-stats {
+  display: grid;
+
+  grid-template-columns:
+    repeat(auto-fit, minmax(220px, 1fr));
+
+  gap: 20px;
+}
+
+.stat-card {
+  background: white;
+
+  border: 1px solid var(--border);
+
+  border-radius: 24px;
+
+  padding: 24px;
+
+  box-shadow: var(--shadow);
+}
+
+.stat-card-label {
+  color: var(--text-secondary);
+
+  font-size: 14px;
+
+  margin-bottom: 10px;
+}
+
+.stat-card-value {
+  font-size: 32px;
+
+  font-weight: 700;
+
+  color: var(--text-primary);
+}
+
+/* ========================================= */
+/* Responsive */
+/* ========================================= */
+
+@media (max-width: 900px) {
+  .dashboard-header {
+    flex-direction: column;
+
+    align-items: flex-start;
+  }
+
+  .dashboard-actions {
+    width: 100%;
+  }
+
+  .dashboard-actions button {
+    flex: 1;
+  }
+}
+
+@media (max-width: 768px) {
+  .dashboard-header h2 {
+    font-size: 22px;
+  }
+
+  .data-table {
+    min-width: 800px;
+  }
+
+  .table-section {
+    overflow-x: auto;
+  }
+}
