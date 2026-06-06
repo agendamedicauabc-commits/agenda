@@ -3,10 +3,21 @@ import { Calendar, dateFnsLocalizer } from 'react-big-calendar';
 import { format, parse, startOfWeek, getDay } from 'date-fns';
 import { es } from 'date-fns/locale';
 import 'react-big-calendar/lib/css/react-big-calendar.css';
-import { db } from '../../db/db';
+import { authService } from '../../services/authService';
 import { CitaModal } from './CitaModal';
 import './CalendarView.css';
 import { BloqueoModal } from '../terapeutas/BloqueoModal';
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+
+async function apiFetch(path, options = {}) {
+  const res = await authService.fetchWithAuth(`${API_URL}${path}`, options);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error ?? `Error ${res.status}`);
+  }
+  return res.json();
+}
 
 const localizer = dateFnsLocalizer({
   format,
@@ -17,121 +28,98 @@ const localizer = dateFnsLocalizer({
 });
 
 const messages = {
-  allDay: 'Todo el día',
-  previous: '‹',
-  next: '›',
-  today: 'Hoy',
-  month: 'Mes',
-  week: 'Semana',
-  day: 'Día',
-  agenda: 'Agenda',
-  date: 'Fecha',
-  time: 'Hora',
-  event: 'Cita',
-  noEventsInRange: 'Sin citas en este rango',
+  allDay: 'Todo el día', previous: '‹', next: '›', today: 'Hoy',
+  month: 'Mes', week: 'Semana', day: 'Día', agenda: 'Agenda',
+  date: 'Fecha', time: 'Hora', event: 'Cita', noEventsInRange: 'Sin citas en este rango',
 };
 
 export function CalendarView() {
-  const [events, setEvents]           = useState([]);
-  const [terapeutas, setTerapeutas]   = useState([]);
-  const [filtroId, setFiltroId]       = useState('todos');
-  const [blockedSlots, setBlocked]    = useState([]);
-  const [modal, setModal]             = useState({ open: false, data: null });
-  const [view, setView]               = useState('week');
-  const [date, setDate]               = useState(new Date());
-  const [slotMenu, setSlotMenu] = useState({ open: false, start: null });
+  const [events,       setEvents]       = useState([]);
+  const [terapeutas,   setTerapeutas]   = useState([]);
+  const [filtroId,     setFiltroId]     = useState('todos');
+  const [blockedSlots, setBlocked]      = useState({});
+  const [bloqueos,     setBloqueos]     = useState({});
+  const [modal,        setModal]        = useState({ open: false, data: null });
+  const [view,         setView]         = useState('week');
+  const [date,         setDate]         = useState(new Date());
+  const [slotMenu,     setSlotMenu]     = useState({ open: false, start: null });
   const [bloqueoModal, setBloqueoModal] = useState({ open: false, start: null });
-  const [bloqueos, setBloqueos]       = useState({});
+
   const loadData = useCallback(async () => {
-    const [citas, allTerapeutas, horarios, todosBloqueos] = await Promise.all([
-      db.citas.toArray(),
-      db.terapeutas.toArray(),
-      db.horarios.toArray(),
-      db.bloqueos.toArray(),
-    ]);
+    try {
+      const params = new URLSearchParams();
+      if (filtroId !== 'todos') params.set('terapeuta_id', filtroId);
 
-    // Filtrar terapeutas activos en código
-    const terapeutasList = allTerapeutas.filter(t => t.activo === true);
-    console.log('Terapeutas cargados:', terapeutasList);
-    setTerapeutas(terapeutasList);
+      const [{ citas }, { terapeutas: tList }] = await Promise.all([
+        apiFetch(`/citas?${params}`),
+        apiFetch('/terapeutas?soloActivos=true'),
+      ]);
 
-    // Convertir citas a eventos de react-big-calendar
-    const evs = citas
-      .filter(c => c.deleted_at === null)
-      .filter(c => filtroId === 'todos' || c.terapeuta_id === filtroId)
-      .map(c => ({
-        id: c.id,
-        title: '',           // se rellena abajo con nombre del paciente
-        start: new Date(c.fecha_hora),
-        end:   new Date(new Date(c.fecha_hora).getTime() + (c.duracion_minutos ?? 60) * 60000),
+      setTerapeutas(tList);
+
+      // Construir eventos para react-big-calendar
+      const evs = citas.map(c => ({
+        id:       c.id,
+        title:    c.paciente_nombre ?? 'Paciente',
+        start:    new Date(c.fecha_hora),
+        end:      new Date(new Date(c.fecha_hora).getTime() + (c.duracion_minutos ?? 60) * 60000),
         resource: c,
       }));
+      setEvents(evs);
 
-    // Enriquecer con nombre del paciente
-    const pacientesMap = {};
-    const pacientes = await db.pacientes.toArray();
-    pacientes.forEach(p => { pacientesMap[p.id] = p.nombre; });
-    evs.forEach(e => {
-      e.title = pacientesMap[e.resource.paciente_id] ?? 'Paciente';
-    });
+      // Horarios por terapeuta (vienen dentro de cada terapeuta)
+      const hMap = {};
+      tList.forEach(t => {
+        if (t.horarios) hMap[t.id] = t.horarios;
+      });
+      setBlocked(hMap);
 
-    setEvents(evs);
-
-    // Calcular slots bloqueados (fuera del horario del terapeuta)
-    // Los guardamos para pintarlos con slotPropGetter
-    const hMap = {};
-    horarios.forEach(h => {
-      if (!hMap[h.terapeuta_id]) hMap[h.terapeuta_id] = [];
-      hMap[h.terapeuta_id].push(h);
-    });
-    setBlocked(hMap);
-
-    // Mapear bloqueos por terapeuta
-    const bMap = {};
-    todosBloqueos.forEach(b => {
-      if (!bMap[b.terapeuta_id]) bMap[b.terapeuta_id] = [];
-      bMap[b.terapeuta_id].push(b);
-    });
-    setBloqueos(bMap);
+      // Bloqueos — necesitamos un endpoint, por ahora cargamos por terapeuta si hay filtro
+      if (filtroId !== 'todos') {
+        try {
+          const { bloqueos: bList } = await apiFetch(`/bloqueos?terapeuta_id=${filtroId}`);
+          setBloqueos({ [filtroId]: bList });
+        } catch {
+          setBloqueos({});
+        }
+      } else {
+        setBloqueos({});
+      }
+    } catch (e) {
+      console.error('Error cargando calendario:', e.message);
+    }
   }, [filtroId]);
 
   useEffect(() => { loadData(); }, [loadData]);
 
-  // Clic en slot vacío → abrir modal para crear cita
   const handleSelectSlot = ({ start }) => {
     if (filtroId !== 'todos') {
-      // Verificar si hay bloqueo en este horario
       const bloqueosDelTerapeuta = bloqueos[filtroId] ?? [];
       const slotTime = new Date(start).getTime();
       const hasBloqueo = bloqueosDelTerapeuta.some(b => {
         const bloqInicio = new Date(b.fecha_inicio).getTime();
-        const bloqFin = new Date(b.fecha_fin).getTime();
+        const bloqFin    = new Date(b.fecha_fin).getTime();
         return slotTime >= bloqInicio && slotTime < bloqFin;
       });
-      
       if (hasBloqueo) {
         alert('❌ Este horario está bloqueado por el terapeuta');
         return;
       }
-      
-      // hay terapeuta seleccionado → preguntar qué crear
       setSlotMenu({ open: true, start });
     } else {
       setModal({ open: true, data: { start, citaId: null } });
     }
   };
 
-  // Clic en evento existente → abrir modal para ver/editar
   const handleSelectEvent = (event) => {
     setModal({ open: true, data: { ...event.resource, citaId: event.id } });
   };
 
-  // Pintar slots fuera de horario con fondo diferente
   const slotPropGetter = (slotDate) => {
     if (filtroId === 'todos') return {};
     const horariosTerapeuta = blockedSlots[filtroId] ?? [];
-    const diaSemana = slotDate.getDay(); // 0 = domingo
-    const hora = slotDate.getHours();
+    const diaSemana = slotDate.getDay();
+    const hora      = slotDate.getHours();
     const tieneHorario = horariosTerapeuta.some(h => {
       const [hIni] = h.hora_inicio.split(':').map(Number);
       const [hFin] = h.hora_fin.split(':').map(Number);
@@ -141,16 +129,14 @@ export function CalendarView() {
     return {};
   };
 
-  // Color por estado de la cita
   const eventPropGetter = (event) => {
-    const estado = event.resource?.estado ?? 'pendiente';
     const clases = {
-      pendiente:   'event-pendiente',
-      confirmada:  'event-confirmada',
-      cancelada:   'event-cancelada',
-      completada:  'event-completada',
+      pendiente:  'event-pendiente',
+      confirmada: 'event-confirmada',
+      cancelada:  'event-cancelada',
+      completada: 'event-completada',
     };
-    return { className: clases[estado] ?? 'event-pendiente' };
+    return { className: clases[event.resource?.estado] ?? 'event-pendiente' };
   };
 
   return (
@@ -199,39 +185,41 @@ export function CalendarView() {
           onSave={() => { setModal({ open: false, data: null }); loadData(); }}
         />
       )}
+
       {slotMenu.open && (
-  <div className="slot-menu-overlay" onClick={() => setSlotMenu({ open: false, start: null })}>
-    <div className="slot-menu-card" onClick={e => e.stopPropagation()}>
-      <p className="slot-menu-fecha">
-        {new Date(slotMenu.start).toLocaleDateString('es-MX', {
-          weekday: 'long', day: '2-digit', month: 'long',
-        })} · {new Date(slotMenu.start).toLocaleTimeString('es-MX', {
-          hour: '2-digit', minute: '2-digit',
-        })}
-      </p>
-      <button className="slot-menu-btn" onClick={() => {
-        setSlotMenu({ open: false, start: null });
-        setModal({ open: true, data: { start: slotMenu.start, citaId: null } });
-      }}>
-        📅 Nueva cita
-      </button>
-      <button className="slot-menu-btn slot-menu-btn-bloqueo" onClick={() => {
-        setSlotMenu({ open: false, start: null });
-        setBloqueoModal({ open: true, start: slotMenu.start });
-      }}>
-        🔒 Bloquear horario
-      </button>
-    </div>
-  </div>
-)}
-{bloqueoModal.open && (
-  <BloqueoModal
-    terapeutaId={filtroId}
-    defaultStart={new Date(bloqueoModal.start).toISOString().slice(0, 10)}
-    onClose={() => setBloqueoModal({ open: false, start: null })}
-    onSave={() => { setBloqueoModal({ open: false, start: null }); loadData(); }}
-  />
-)}
+        <div className="slot-menu-overlay" onClick={() => setSlotMenu({ open: false, start: null })}>
+          <div className="slot-menu-card" onClick={e => e.stopPropagation()}>
+            <p className="slot-menu-fecha">
+              {new Date(slotMenu.start).toLocaleDateString('es-MX', {
+                weekday: 'long', day: '2-digit', month: 'long',
+              })} · {new Date(slotMenu.start).toLocaleTimeString('es-MX', {
+                hour: '2-digit', minute: '2-digit',
+              })}
+            </p>
+            <button className="slot-menu-btn" onClick={() => {
+              setSlotMenu({ open: false, start: null });
+              setModal({ open: true, data: { start: slotMenu.start, citaId: null } });
+            }}>
+              📅 Nueva cita
+            </button>
+            <button className="slot-menu-btn slot-menu-btn-bloqueo" onClick={() => {
+              setSlotMenu({ open: false, start: null });
+              setBloqueoModal({ open: true, start: slotMenu.start });
+            }}>
+              🔒 Bloquear horario
+            </button>
+          </div>
+        </div>
+      )}
+
+      {bloqueoModal.open && (
+        <BloqueoModal
+          terapeutaId={filtroId}
+          defaultStart={new Date(bloqueoModal.start).toISOString().slice(0, 10)}
+          onClose={() => setBloqueoModal({ open: false, start: null })}
+          onSave={() => { setBloqueoModal({ open: false, start: null }); loadData(); }}
+        />
+      )}
     </div>
   );
 }

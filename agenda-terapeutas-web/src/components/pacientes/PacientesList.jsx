@@ -1,23 +1,23 @@
 import { useState, useEffect } from 'react';
 import { db } from '../../db/db';
 import './PacientesList.css';
+import { pacientesService } from '../../services/pacientesService';
 
 export function PacientesList({ refreshKey = 0, onSelectPaciente }) {
   const [pacientes,  setPacientes]  = useState([]);
   const [busqueda,   setBusqueda]   = useState('');
   const [loading,    setLoading]    = useState(true);
 
-  useEffect(() => {
-    setLoading(true);
-    db.pacientes
-      .filter(p => !p.deleted_at)
-      .toArray()
-      .then(lista => {
-        lista.sort((a, b) => a.nombre.localeCompare(b.nombre));
-        setPacientes(lista);
-        setLoading(false);
-      });
-  }, [refreshKey]);
+useEffect(() => {
+  setLoading(true);
+  pacientesService.listar()
+    .then(({ pacientes }) => {
+      pacientes.sort((a, b) => a.nombre.localeCompare(b.nombre));
+      setPacientes(pacientes);
+    })
+    .catch(err => console.error(err))
+    .finally(() => setLoading(false));
+}, [refreshKey]);
 
   const filtrados = pacientes.filter(p =>
     p.nombre.toLowerCase().includes(busqueda.toLowerCase()) ||

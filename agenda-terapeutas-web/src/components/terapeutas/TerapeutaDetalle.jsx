@@ -1,7 +1,18 @@
 import { useState, useEffect, useCallback } from 'react';
-import { db } from '../../db/db';
+import { authService } from '../../services/authService';
 import './TerapeutaDetalle.css';
 import { BloqueosTab } from './BloqueosTab';
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+
+async function apiFetch(path, options = {}) {
+  const res = await authService.fetchWithAuth(`${API_URL}${path}`, options);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error ?? `Error ${res.status}`);
+  }
+  return res.json();
+}
 
 const DIAS = [
   { value: 1, label: 'Lunes'     },
@@ -14,7 +25,7 @@ const DIAS = [
 ];
 
 const HORAS = Array.from({ length: 29 }, (_, i) => {
-  const h = Math.floor(i / 2) + 7; // 07:00 a 21:00
+  const h = Math.floor(i / 2) + 7;
   const m = i % 2 === 0 ? '00' : '30';
   return `${String(h).padStart(2, '0')}:${m}`;
 });
@@ -27,134 +38,134 @@ const ESTADO_BADGE = {
 };
 
 export function TerapeutaDetalle({ terapeutaId, onBack }) {
-  const [terapeuta,  setTerapeuta]  = useState(null);
-  const [horarios,   setHorarios]   = useState([]);
-  const [citas,      setCitas]      = useState([]);
-  const [pacMap,     setPacMap]     = useState({});
-  const [tab,        setTab]        = useState('datos');
-  const [editando,   setEditando]   = useState(false);
-  const [form,       setForm]       = useState({});
-  const [saving,     setSaving]     = useState(false);
-  const [savingHor,  setSavingHor]  = useState(false);
-
-  // Horarios editables: mapa diaValue → { activo, hora_inicio, hora_fin, id? }
-  const [horMap, setHorMap] = useState({});
+  const [terapeuta, setTerapeuta] = useState(null);
+  const [citas,     setCitas]     = useState([]);
+  const [pacMap,    setPacMap]    = useState({});
+  const [tab,       setTab]       = useState('datos');
+  const [editando,  setEditando]  = useState(false);
+  const [form,      setForm]      = useState({});
+  const [saving,    setSaving]    = useState(false);
+  const [savingHor, setSavingHor] = useState(false);
+  const [error,     setError]     = useState('');
+  const [horMap,    setHorMap]    = useState({});
 
   const load = useCallback(async () => {
-    const [ter, hors, todasCitas, pacientes] = await Promise.all([
-      db.terapeutas.get(terapeutaId),
-      db.horarios.where('terapeuta_id').equals(terapeutaId).toArray(),
-      db.citas.where('terapeuta_id').equals(terapeutaId).toArray(),
-      db.pacientes.toArray(),
-    ]);
+    setError('');
+    try {
+      // El endpoint GET /terapeutas/:id ya incluye horarios en el campo `horarios`
+      const [{ terapeuta: ter }, { citas: todasCitas }, { pacientes }] = await Promise.all([
+        apiFetch(`/terapeutas/${terapeutaId}`),
+        apiFetch(`/terapeutas/${terapeutaId}/citas`),
+        apiFetch('/pacientes'),
+      ]);
 
-    setTerapeuta(ter);
-    setForm({
-      nombre:       ter.nombre       ?? '',
-      especialidad: ter.especialidad ?? '',
-      telefono:     ter.telefono     ?? '',
-    });
-    setHorarios(hors);
+      setTerapeuta(ter);
+      setForm({
+        nombre:       ter.nombre       ?? '',
+        especialidad: ter.especialidad ?? '',
+        telefono:     ter.telefono     ?? '',
+      });
 
-    // Inicializar mapa de horarios con defaults
-    const map = {};
-    DIAS.forEach(d => {
-      const existing = hors.find(h => h.dia_semana === d.value);
-      map[d.value] = existing
-        ? { activo: existing.activo, hora_inicio: existing.hora_inicio, hora_fin: existing.hora_fin, id: existing.id }
-        : { activo: false, hora_inicio: '09:00', hora_fin: '18:00', id: null };
-    });
-    setHorMap(map);
+      // Inicializar mapa de horarios desde los que vienen en el terapeuta
+      const hors = ter.horarios ?? [];
+      const map = {};
+      DIAS.forEach(d => {
+        const existing = hors.find(h => h.dia_semana === d.value);
+        map[d.value] = existing
+          ? { activo: existing.activo, hora_inicio: existing.hora_inicio.slice(0, 5), hora_fin: existing.hora_fin.slice(0, 5) }
+          : { activo: false, hora_inicio: '09:00', hora_fin: '18:00' };
+      });
+      setHorMap(map);
 
-    const pMap = {};
-    pacientes.forEach(p => { pMap[p.id] = p.nombre; });
-    setPacMap(pMap);
+      const pMap = {};
+      pacientes.forEach(p => { pMap[p.id] = p.nombre; });
+      setPacMap(pMap);
 
-    const ahora = new Date();
-    const semanaMs = 7 * 24 * 60 * 60 * 1000;
-    setCitas(
-      todasCitas
-        .filter(c => !c.deleted_at && new Date(c.fecha_hora) >= new Date(ahora - semanaMs))
-        .sort((a, b) => new Date(a.fecha_hora) - new Date(b.fecha_hora))
-    );
+      const ahora    = new Date();
+      const semanaMs = 7 * 24 * 60 * 60 * 1000;
+      setCitas(
+        todasCitas
+          .filter(c => new Date(c.fecha_hora) >= new Date(ahora - semanaMs))
+          .sort((a, b) => new Date(a.fecha_hora) - new Date(b.fecha_hora))
+      );
+    } catch (e) {
+      setError(e.message);
+    }
   }, [terapeutaId]);
 
   useEffect(() => { load(); }, [load]);
 
-  // ── Guardar datos personales ─────────────────────────────────────
+  // ── Guardar datos personales ──────────────────────────────────────
   const handleSaveDatos = async () => {
     setSaving(true);
-    await db.terapeutas.update(terapeutaId, {
-      ...form,
-      updated_at:  new Date().toISOString(),
-      sync_status: 'local',
-    });
-    setSaving(false);
-    setEditando(false);
-    load();
+    try {
+      await apiFetch(`/terapeutas/${terapeutaId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(form),
+      });
+      setEditando(false);
+      load();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setSaving(false);
+    }
   };
 
-  // ── Toggle activo / inactivo ─────────────────────────────────────
+  // ── Toggle activo / inactivo ──────────────────────────────────────
   const handleToggleActivo = async () => {
     if (!confirm(`¿${terapeuta.activo ? 'Desactivar' : 'Activar'} a ${terapeuta.nombre}?`)) return;
-    await db.terapeutas.update(terapeutaId, {
-      activo:      !terapeuta.activo,
-      updated_at:  new Date().toISOString(),
-      sync_status: 'local',
-    });
-    load();
+    try {
+      await apiFetch(`/terapeutas/${terapeutaId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ activo: !terapeuta.activo }),
+      });
+      load();
+    } catch (e) {
+      setError(e.message);
+    }
   };
 
-  // ── Guardar horarios ─────────────────────────────────────────────
+  // ── Guardar horarios ──────────────────────────────────────────────
   const handleSaveHorarios = async () => {
     setSavingHor(true);
-    const now = new Date().toISOString();
-
-    for (const dia of DIAS) {
-      const h = horMap[dia.value];
-      if (h.id) {
-        // actualizar existente
-        await db.horarios.update(h.id, {
-          activo:      h.activo,
-          hora_inicio: h.hora_inicio,
-          hora_fin:    h.hora_fin,
-          sync_status: 'local',
-        });
-      } else if (h.activo) {
-        // crear solo si está activo
-        await db.horarios.add({
-          id:           crypto.randomUUID(),
-          terapeuta_id: terapeutaId,
-          dia_semana:   dia.value,
-          hora_inicio:  h.hora_inicio,
-          hora_fin:     h.hora_fin,
-          activo:       true,
-          created_at:   now,
-          sync_status:  'local',
-        });
-      }
+    try {
+      // PUT /terapeutas/:id/horarios reemplaza todos de una vez
+      await apiFetch(`/terapeutas/${terapeutaId}/horarios`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          horarios: DIAS.map(d => ({
+            dia_semana:  d.value,
+            hora_inicio: horMap[d.value].hora_inicio,
+            hora_fin:    horMap[d.value].hora_fin,
+            activo:      horMap[d.value].activo,
+          })),
+        }),
+      });
+      load();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setSavingHor(false);
     }
-    setSavingHor(false);
-    load();
   };
 
-  const updateHor = (dia, field, value) => {
+  const updateHor = (dia, field, value) =>
     setHorMap(m => ({ ...m, [dia]: { ...m[dia], [field]: value } }));
-  };
 
-  if (!terapeuta) return <div className="td-loading">Cargando…</div>;
+  if (!terapeuta) return (
+    <div className="td-loading">
+      {error ? <span style={{ color: 'red' }}>{error}</span> : 'Cargando…'}
+    </div>
+  );
 
-  const citasHoy    = citas.filter(c => {
-    const f = new Date(c.fecha_hora);
-    const hoy = new Date();
-    return f.toDateString() === hoy.toDateString();
-  });
+  const citasHoy    = citas.filter(c => new Date(c.fecha_hora).toDateString() === new Date().toDateString());
   const citasSemana = citas;
+  const diasActivos = Object.values(horMap).filter(h => h.activo).length;
 
   return (
     <div className="td-wrapper">
 
-      {/* Header */}
       <div className="td-header">
         <button className="td-back" onClick={onBack}>‹ Terapeutas</button>
         <div className="td-title">
@@ -182,7 +193,8 @@ export function TerapeutaDetalle({ terapeutaId, onBack }) {
         </div>
       </div>
 
-      {/* Stats rápidas */}
+      {error && <p style={{ color: 'red', padding: '0 1rem' }}>{error}</p>}
+
       <div className="td-stats">
         <div className="td-stat">
           <span className="td-stat-num">{citasHoy.length}</span>
@@ -193,9 +205,7 @@ export function TerapeutaDetalle({ terapeutaId, onBack }) {
           <span className="td-stat-label">Esta semana</span>
         </div>
         <div className="td-stat">
-          <span className="td-stat-num">
-            {horarios.filter(h => h.activo).length}
-          </span>
+          <span className="td-stat-num">{diasActivos}</span>
           <span className="td-stat-label">Días activos</span>
         </div>
         <div className="td-stat">
@@ -206,25 +216,21 @@ export function TerapeutaDetalle({ terapeutaId, onBack }) {
         </div>
       </div>
 
-      {/* Tabs */}
       <div className="td-tabs">
         {[
-          { id: 'datos',    label: 'Datos personales' },
-          { id: 'horarios', label: 'Horarios'         },
-          { id: 'bloqueos', label: 'Bloqueos' },
+          { id: 'datos',    label: 'Datos personales'          },
+          { id: 'horarios', label: 'Horarios'                  },
+          { id: 'bloqueos', label: 'Bloqueos'                  },
           { id: 'citas',    label: `Citas (${citasSemana.length})` },
         ].map(t => (
-          <button
-            key={t.id}
+          <button key={t.id}
             className={`td-tab ${tab === t.id ? 'active' : ''}`}
-            onClick={() => { setTab(t.id); setEditando(false); }}
-          >
+            onClick={() => { setTab(t.id); setEditando(false); }}>
             {t.label}
           </button>
         ))}
       </div>
 
-      {/* Tab: Datos personales */}
       {tab === 'datos' && (
         <div className="td-card">
           {editando ? (
@@ -235,11 +241,8 @@ export function TerapeutaDetalle({ terapeutaId, onBack }) {
                 { key: 'telefono',     label: 'Teléfono',     type: 'tel'  },
               ].map(({ key, label, type }) => (
                 <label key={key}>{label}
-                  <input
-                    type={type}
-                    value={form[key]}
-                    onChange={e => setForm(f => ({ ...f, [key]: e.target.value }))}
-                  />
+                  <input type={type} value={form[key]}
+                    onChange={e => setForm(f => ({ ...f, [key]: e.target.value }))} />
                 </label>
               ))}
               <div className="td-form-actions">
@@ -268,7 +271,6 @@ export function TerapeutaDetalle({ terapeutaId, onBack }) {
         </div>
       )}
 
-      {/* Tab: Horarios */}
       {tab === 'horarios' && (
         <div className="td-card">
           <p className="td-horarios-hint">
@@ -280,27 +282,18 @@ export function TerapeutaDetalle({ terapeutaId, onBack }) {
               return (
                 <div key={dia.value} className={`td-horario-row ${h.activo ? 'hor-activo' : 'hor-inactivo'}`}>
                   <label className="hor-toggle">
-                    <input
-                      type="checkbox"
-                      checked={h.activo}
-                      onChange={e => updateHor(dia.value, 'activo', e.target.checked)}
-                    />
+                    <input type="checkbox" checked={h.activo}
+                      onChange={e => updateHor(dia.value, 'activo', e.target.checked)} />
                     <span className="hor-dia">{dia.label}</span>
                   </label>
                   <div className={`hor-rango ${!h.activo ? 'hor-rango-disabled' : ''}`}>
-                    <select
-                      value={h.hora_inicio}
-                      disabled={!h.activo}
-                      onChange={e => updateHor(dia.value, 'hora_inicio', e.target.value)}
-                    >
+                    <select value={h.hora_inicio} disabled={!h.activo}
+                      onChange={e => updateHor(dia.value, 'hora_inicio', e.target.value)}>
                       {HORAS.map(hr => <option key={hr} value={hr}>{hr}</option>)}
                     </select>
                     <span className="hor-sep">—</span>
-                    <select
-                      value={h.hora_fin}
-                      disabled={!h.activo}
-                      onChange={e => updateHor(dia.value, 'hora_fin', e.target.value)}
-                    >
+                    <select value={h.hora_fin} disabled={!h.activo}
+                      onChange={e => updateHor(dia.value, 'hora_fin', e.target.value)}>
                       {HORAS.map(hr => <option key={hr} value={hr}>{hr}</option>)}
                     </select>
                   </div>
@@ -313,36 +306,36 @@ export function TerapeutaDetalle({ terapeutaId, onBack }) {
           </button>
         </div>
       )}
-        {/* Tab: Bloqueos */}
-{tab === 'bloqueos' && (
-  <div className="td-card">
-    <BloqueosTab terapeutaId={terapeutaId} />
-  </div>
-)}
-      {/* Tab: Citas de la semana */}
+
+      {tab === 'bloqueos' && (
+        <div className="td-card">
+          <BloqueosTab terapeutaId={terapeutaId} />
+        </div>
+      )}
+
       {tab === 'citas' && (
         <div className="td-card">
           {citasSemana.length === 0 ? (
             <p className="td-empty">Sin citas en los últimos 7 días ni próximas.</p>
           ) : (
             citasSemana.map(cita => {
-              const badge = ESTADO_BADGE[cita.estado] ?? ESTADO_BADGE.pendiente;
+              const badge   = ESTADO_BADGE[cita.estado] ?? ESTADO_BADGE.pendiente;
               const esPasada = new Date(cita.fecha_hora) < new Date();
               return (
                 <div key={cita.id} className={`td-cita-row ${esPasada ? 'cita-pasada' : ''}`}>
                   <div className="td-cita-main">
                     <span className="td-cita-fecha">
                       {new Date(cita.fecha_hora).toLocaleDateString('es-MX', {
-                        weekday: 'short', day: '2-digit', month: 'short'
+                        weekday: 'short', day: '2-digit', month: 'short',
                       })}
                     </span>
                     <span className="td-cita-hora">
                       {new Date(cita.fecha_hora).toLocaleTimeString('es-MX', {
-                        hour: '2-digit', minute: '2-digit'
+                        hour: '2-digit', minute: '2-digit',
                       })}
                     </span>
                     <span className="td-cita-paciente">
-                      {pacMap[cita.paciente_id] ?? 'Paciente'} · {cita.duracion_minutos ?? 60} min
+                      {pacMap[cita.paciente_id] ?? cita.paciente_nombre ?? 'Paciente'} · {cita.duracion_minutos ?? 60} min
                     </span>
                   </div>
                   <span className={`cita-badge ${badge.cls}`}>{badge.label}</span>

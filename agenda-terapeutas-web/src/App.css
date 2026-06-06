@@ -76,6 +76,75 @@ body {
   margin-bottom: 28px;
 
   box-shadow: var(--shadow);
+
+  display: flex;
+
+  align-items: center;
+
+  justify-content: space-between;
+
+  gap: 20px;
+
+  flex-wrap: wrap;
+}
+
+.header-left {
+  flex: 1;
+  min-width: 200px;
+}
+
+.header-right {
+  display: flex;
+
+  align-items: center;
+
+  gap: 16px;
+
+  flex-wrap: wrap;
+
+  justify-content: flex-end;
+}
+
+.user-email {
+  font-size: 14px;
+
+  color: var(--text-secondary);
+
+  padding: 8px 12px;
+
+  background: var(--background);
+
+  border-radius: 8px;
+
+  white-space: nowrap;
+}
+
+.logout-btn {
+  border: none;
+
+  background: var(--error-text);
+
+  color: white;
+
+  border-radius: 8px;
+
+  padding: 10px 16px;
+
+  font-size: 14px;
+
+  font-weight: 500;
+
+  cursor: pointer;
+
+  transition: all .2s ease;
+
+  white-space: nowrap;
+}
+
+.logout-btn:hover {
+  opacity: 0.9;
+
+  box-shadow: 0 4px 12px rgba(190, 18, 60, 0.2);
 }
 
 .app-header h1 {
@@ -85,7 +154,7 @@ body {
 
   letter-spacing: -1px;
 
-  margin-bottom: 24px;
+  margin: 0;
 
   color: var(--text-primary);
 }
@@ -97,9 +166,11 @@ body {
 
   flex-wrap: wrap;
 
-  border-top: 1px solid var(--border);
+  align-items: center;
 
-  padding-top: 20px;
+  flex: 2;
+
+  justify-content: center;
 }
 
 .nav-btn {
@@ -322,6 +393,20 @@ body {
   background: var(--error-bg);
 
   color: var(--error-text);
+}
+
+.loading {
+  display: flex;
+
+  align-items: center;
+
+  justify-content: center;
+
+  min-height: 100vh;
+
+  font-size: 18px;
+
+  color: var(--text-secondary);
 }
 
 /* DASHBOARD CARDS */

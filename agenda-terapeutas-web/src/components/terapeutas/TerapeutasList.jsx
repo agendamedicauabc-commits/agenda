@@ -1,6 +1,17 @@
 import { useState, useEffect } from 'react';
-import { db } from '../../db/db';
+import { authService } from '../../services/authService';
 import './TerapeutasList.css';
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+
+async function apiFetch(path, options = {}) {
+  const res = await authService.fetchWithAuth(`${API_URL}${path}`, options);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error ?? `Error ${res.status}`);
+  }
+  return res.json();
+}
 
 export function TerapeutasList({ onSelectTerapeuta }) {
   const [terapeutas, setTerapeutas] = useState([]);
@@ -12,10 +23,15 @@ export function TerapeutasList({ onSelectTerapeuta }) {
   const [error,      setError]      = useState('');
 
   const load = async () => {
-    const lista = await db.terapeutas.filter(t => !t.deleted_at).toArray();
-    lista.sort((a, b) => a.nombre.localeCompare(b.nombre));
-    setTerapeutas(lista);
-    setLoading(false);
+    setLoading(true);
+    try {
+      const { terapeutas: lista } = await apiFetch('/terapeutas');
+      setTerapeutas(lista);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => { load(); }, []);
@@ -30,26 +46,20 @@ export function TerapeutasList({ onSelectTerapeuta }) {
     setSaving(true);
     setError('');
     try {
-      const now = new Date().toISOString();
-      const id  = crypto.randomUUID();
-      await db.terapeutas.add({
-        id,
-        usuario_id:   null,
-        nombre:       form.nombre.trim(),
-        especialidad: form.especialidad.trim(),
-        telefono:     form.telefono.trim(),
-        activo:       true,
-        created_at:   now,
-        updated_at:   now,
-        deleted_at:   null,
-        sync_status:  'local',
+      const { terapeuta } = await apiFetch('/terapeutas', {
+        method: 'POST',
+        body: JSON.stringify({
+          nombre:       form.nombre.trim(),
+          especialidad: form.especialidad.trim() || null,
+          telefono:     form.telefono.trim()     || null,
+        }),
       });
       setForm({ nombre: '', especialidad: '', telefono: '' });
       setShowForm(false);
       await load();
-      onSelectTerapeuta(id); // ir directo a horarios
-    } catch {
-      setError('Error al crear terapeuta');
+      onSelectTerapeuta(terapeuta.id); // ir directo a horarios
+    } catch (e) {
+      setError(e.message);
     } finally {
       setSaving(false);
     }
@@ -67,7 +77,7 @@ export function TerapeutasList({ onSelectTerapeuta }) {
             onChange={e => setBusqueda(e.target.value)}
             className="ter-search"
           />
-          <button className="btn-primary" onClick={() => setShowForm(s => !s)}>
+          <button className="btn-primary" onClick={() => { setShowForm(s => !s); setError(''); }}>
             {showForm ? 'Cancelar' : '+ Nuevo'}
           </button>
         </div>
@@ -79,9 +89,9 @@ export function TerapeutasList({ onSelectTerapeuta }) {
           {error && <p className="ter-error">{error}</p>}
           <div className="ter-form-row">
             {[
-              { key: 'nombre',       label: 'Nombre',       placeholder: 'Dr. Martínez' },
-              { key: 'especialidad', label: 'Especialidad', placeholder: 'Psicología clínica' },
-              { key: 'telefono',     label: 'Teléfono',     placeholder: '664-000-0000' },
+              { key: 'nombre',       label: 'Nombre',       placeholder: 'Dr. Martínez'        },
+              { key: 'especialidad', label: 'Especialidad', placeholder: 'Psicología clínica'  },
+              { key: 'telefono',     label: 'Teléfono',     placeholder: '664-000-0000'         },
             ].map(({ key, label, placeholder }) => (
               <label key={key}>{label}
                 <input
@@ -121,7 +131,7 @@ export function TerapeutasList({ onSelectTerapeuta }) {
               <div className="ter-info">
                 <span className="ter-nombre">{t.nombre}</span>
                 <span className="ter-sub">{t.especialidad || '—'}</span>
-                <span className="ter-sub">{t.telefono || '—'}</span>
+                <span className="ter-sub">{t.telefono     || '—'}</span>
               </div>
               <div className="ter-right">
                 <span className={`ter-badge ${t.activo ? 'badge-activo' : 'badge-inactivo'}`}>

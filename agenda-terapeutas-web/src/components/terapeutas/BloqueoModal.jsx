@@ -1,19 +1,21 @@
 import { useState } from 'react';
-import { db } from '../../db/db';
+import { authService } from '../../services/authService';
 import './BloqueoModal.css';
 
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+
 const MOTIVOS = [
-  { value: 'vacaciones',    label: 'Vacaciones'      },
-  { value: 'cita_personal', label: 'Cita personal'   },
-  { value: 'capacitacion',  label: 'Capacitación'    },
-  { value: 'ausencia',      label: 'Ausencia'        },
-  { value: 'otro',          label: 'Otro'            },
+  { value: 'vacaciones',    label: 'Vacaciones'    },
+  { value: 'cita_personal', label: 'Cita personal' },
+  { value: 'capacitacion',  label: 'Capacitación'  },
+  { value: 'ausencia',      label: 'Ausencia'      },
+  { value: 'otro',          label: 'Otro'          },
 ];
 
 const TIPOS = [
-  { value: 'dia_completo', label: 'Día completo'              },
-  { value: 'horas',        label: 'Horas específicas'         },
-  { value: 'rango_fechas', label: 'Rango de días seguidos'    },
+  { value: 'dia_completo', label: 'Día completo'           },
+  { value: 'horas',        label: 'Horas específicas'      },
+  { value: 'rango_fechas', label: 'Rango de días seguidos' },
 ];
 
 const hoy = () => new Date().toISOString().slice(0, 10);
@@ -46,7 +48,6 @@ export function BloqueoModal({ terapeutaId, defaultStart, onClose, onSave }) {
       fechaInicioISO = toISO(fecha, horaInicio);
       fechaFinISO    = toISO(fecha, horaFin);
     } else {
-      // rango_fechas
       if (fechaFin < fecha) return setError('La fecha de fin debe ser posterior a la de inicio');
       fechaInicioISO = toISO(fecha,    '00:00');
       fechaFinISO    = toISO(fechaFin, '23:59');
@@ -54,22 +55,24 @@ export function BloqueoModal({ terapeutaId, defaultStart, onClose, onSave }) {
 
     setSaving(true);
     try {
-      const now = new Date().toISOString();
-      await db.bloqueos.add({
-        id:           crypto.randomUUID(),
-        terapeuta_id: terapeutaId,
-        fecha_inicio: fechaInicioISO,
-        fecha_fin:    fechaFinISO,
-        tipo,
-        motivo,
-        notas:        notas.trim(),
-        created_at:   now,
-        updated_at:   now,
-        sync_status:  'local',
+      const res = await authService.fetchWithAuth(`${API_URL}/bloqueos`, {
+        method: 'POST',
+        body: JSON.stringify({
+          terapeuta_id: terapeutaId,
+          fecha_inicio: fechaInicioISO,
+          fecha_fin:    fechaFinISO,
+          tipo,
+          motivo,
+          notas: notas.trim() || null,
+        }),
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error ?? `Error ${res.status}`);
+      }
       onSave();
-    } catch {
-      setError('Error al guardar el bloqueo');
+    } catch (e) {
+      setError(e.message);
     } finally {
       setSaving(false);
     }
@@ -86,21 +89,16 @@ export function BloqueoModal({ terapeutaId, defaultStart, onClose, onSave }) {
         {error && <p className="bm-error">{error}</p>}
 
         <div className="bm-body">
-
-          {/* Tipo de bloqueo */}
           <div className="bm-tipo-grid">
             {TIPOS.map(t => (
-              <button
-                key={t.value}
+              <button key={t.value}
                 className={`bm-tipo-btn ${tipo === t.value ? 'active' : ''}`}
-                onClick={() => setTipo(t.value)}
-              >
+                onClick={() => setTipo(t.value)}>
                 {t.label}
               </button>
             ))}
           </div>
 
-          {/* Fecha(s) */}
           {tipo === 'dia_completo' && (
             <label>Fecha
               <input type="date" value={fecha} min={hoy()}
@@ -140,7 +138,6 @@ export function BloqueoModal({ terapeutaId, defaultStart, onClose, onSave }) {
             </div>
           )}
 
-          {/* Motivo */}
           <label>Motivo
             <select value={motivo} onChange={e => setMotivo(e.target.value)}>
               {MOTIVOS.map(m => (
@@ -149,12 +146,10 @@ export function BloqueoModal({ terapeutaId, defaultStart, onClose, onSave }) {
             </select>
           </label>
 
-          {/* Notas opcionales */}
           <label>Notas <span className="bm-optional">(opcional)</span>
             <input type="text" value={notas} placeholder="Ej. Congreso anual"
               onChange={e => setNotas(e.target.value)} />
           </label>
-
         </div>
 
         <div className="bm-footer">

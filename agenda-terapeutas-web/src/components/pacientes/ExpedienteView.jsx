@@ -1,6 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
-import { db } from '../../db/db';
+import { pacientesService } from '../../services/pacientesService';
+import { citasService } from '../../services/citasService';
+import { authService } from '../../services/authService';
 import './ExpedienteView.css';
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
 const ESTADO_BADGE = {
   pendiente:  { label: 'Pendiente',  cls: 'badge-pendiente'  },
@@ -9,46 +13,55 @@ const ESTADO_BADGE = {
   completada: { label: 'Completada', cls: 'badge-completada' },
 };
 
+async function apiFetch(path, options = {}) {
+  const res = await authService.fetchWithAuth(`${API_URL}${path}`, options);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error ?? `Error ${res.status}`);
+  }
+  return res.json();
+}
+
 export function ExpedienteView({ pacienteId, onBack }) {
-  const [paciente,    setPaciente]    = useState(null);
-  const [terapeutas,  setTerapeutas]  = useState({});
-  const [citas,       setCitas]       = useState([]);
-  const [visitas,     setVisitas]     = useState([]);
-  const [notas,       setNotas]       = useState([]);
-  const [editando,    setEditando]    = useState(false);
-  const [form,        setForm]        = useState({});
-  const [nuevaNota,   setNuevaNota]   = useState({ citaId: '', contenido: '' });
-  const [saving,      setSaving]      = useState(false);
-  const [tab,         setTab]         = useState('historial'); // historial | proximas | notas
+  const [paciente,   setPaciente]   = useState(null);
+  const [terapeutas, setTerapeutas] = useState({});
+  const [citas,      setCitas]      = useState([]);
+  const [notas,      setNotas]      = useState([]);
+  const [editando,   setEditando]   = useState(false);
+  const [form,       setForm]       = useState({});
+  const [nuevaNota,  setNuevaNota]  = useState({ citaId: '', contenido: '' });
+  const [saving,     setSaving]     = useState(false);
+  const [tab,        setTab]        = useState('historial');
+  const [error,      setError]      = useState('');
 
   const loadData = useCallback(async () => {
-    const [pac, todasCitas, todasVisitas, todasNotas, terapeutasList] =
-      await Promise.all([
-        db.pacientes.get(pacienteId),
-        db.citas.where('paciente_id').equals(pacienteId).toArray(),
-        db.visitas.where('paciente_id').equals(pacienteId).toArray(),
-        db.expediente_notas.where('paciente_id').equals(pacienteId).toArray(),
-        db.terapeutas.toArray(),
-      ]);
+    setError('');
+    try {
+      const [{ paciente: pac }, { citas: todasCitas }, { notas: todasNotas }, { terapeutas: tList }] =
+        await Promise.all([
+          pacientesService.obtener(pacienteId),
+          pacientesService.citas(pacienteId),
+          pacientesService.notas(pacienteId),
+          apiFetch('/terapeutas'),
+        ]);
 
-    const tMap = {};
-    terapeutasList.forEach(t => { tMap[t.id] = t; });
+      const tMap = {};
+      tList.forEach(t => { tMap[t.id] = t; });
 
-    setPaciente(pac);
-    setForm({
-      nombre:          pac.nombre          ?? '',
-      email:           pac.email           ?? '',
-      telefono:        pac.telefono        ?? '',
-      fecha_nacimiento:pac.fecha_nacimiento ?? '',
-      notas_generales: pac.notas_generales ?? '',
-    });
-    setTerapeutas(tMap);
-    setCitas(todasCitas.filter(c => !c.deleted_at)
-      .sort((a, b) => new Date(b.fecha_hora) - new Date(a.fecha_hora)));
-    setVisitas(todasVisitas.sort((a, b) =>
-      new Date(b.fecha_hora) - new Date(a.fecha_hora)));
-    setNotas(todasNotas.sort((a, b) =>
-      new Date(b.fecha) - new Date(a.fecha)));
+      setPaciente(pac);
+      setForm({
+        nombre:           pac.nombre           ?? '',
+        email:            pac.email            ?? '',
+        telefono:         pac.telefono         ?? '',
+        fecha_nacimiento: pac.fecha_nacimiento ?? '',
+        notas_generales:  pac.notas_generales  ?? '',
+      });
+      setTerapeutas(tMap);
+      setCitas(todasCitas.sort((a, b) => new Date(b.fecha_hora) - new Date(a.fecha_hora)));
+      setNotas(todasNotas.sort((a, b) => new Date(b.fecha) - new Date(a.fecha)));
+    } catch (e) {
+      setError(e.message);
+    }
   }, [pacienteId]);
 
   useEffect(() => { loadData(); }, [loadData]);
@@ -56,73 +69,63 @@ export function ExpedienteView({ pacienteId, onBack }) {
   // ── Guardar datos personales ──────────────────────────────────────
   const handleSavePaciente = async () => {
     setSaving(true);
-    await db.pacientes.update(pacienteId, {
-      ...form,
-      updated_at:  new Date().toISOString(),
-      sync_status: 'local',
-    });
-    setSaving(false);
-    setEditando(false);
-    loadData();
+    try {
+      await pacientesService.actualizar(pacienteId, form);
+      setEditando(false);
+      loadData();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setSaving(false);
+    }
   };
 
-  // ── Registrar visita manualmente ──────────────────────────────────
+  // ── Registrar visita (marca cita como completada y crea visita) ─────
   const handleRegistrarVisita = async (cita) => {
-    const yaExiste = visitas.find(v => v.cita_id === cita.id);
-    if (yaExiste) return alert('Esta cita ya tiene una visita registrada.');
-    const now = new Date().toISOString();
-    await db.visitas.add({
-      id:           crypto.randomUUID(),
-      cita_id:      cita.id,
-      paciente_id:  pacienteId,
-      terapeuta_id: cita.terapeuta_id,
-      fecha_hora:   cita.fecha_hora,
-      motivo:       '',
-      observaciones:'',
-      created_at:   now,
-      updated_at:   now,
-      sync_status:  'local',
-    });
-    // Marcar cita como completada automáticamente
-    await db.citas.update(cita.id, {
-      estado:      'completada',
-      updated_at:  now,
-      sync_status: 'local',
-    });
-    loadData();
+    try {
+      // El backend expone POST /citas/:id/completar que marca la cita como
+      // completada y crea el registro de visita si no existe.
+      await citasService.completar(cita.id);
+      loadData();
+    } catch (e) {
+      alert(e.message);
+    }
   };
 
   // ── Guardar nota clínica ──────────────────────────────────────────
   const handleSaveNota = async () => {
     if (!nuevaNota.contenido.trim()) return;
-    const now = new Date().toISOString();
-    await db.expediente_notas.add({
-      id:           crypto.randomUUID(),
-      paciente_id:  pacienteId,
-      cita_id:      nuevaNota.citaId || null,
-      terapeuta_id: nuevaNota.citaId
-        ? citas.find(c => c.id === nuevaNota.citaId)?.terapeuta_id ?? null
-        : null,
-      contenido:    nuevaNota.contenido.trim(),
-      fecha:        now,
-      created_at:   now,
-      updated_at:   now,
-      sync_status:  'local',
-    });
-    setNuevaNota({ citaId: '', contenido: '' });
-    loadData();
+    try {
+      await apiFetch(`/pacientes/${pacienteId}/notas`, {
+        method: 'POST',
+        body: JSON.stringify({
+          contenido:    nuevaNota.contenido.trim(),
+          cita_id:      nuevaNota.citaId || null,
+          terapeuta_id: nuevaNota.citaId
+            ? citas.find(c => c.id === nuevaNota.citaId)?.terapeuta_id ?? null
+            : null,
+        }),
+      });
+      setNuevaNota({ citaId: '', contenido: '' });
+      loadData();
+    } catch (e) {
+      alert(e.message);
+    }
   };
 
-  if (!paciente) return <div className="exp-loading">Cargando expediente…</div>;
+  if (!paciente) return (
+    <div className="exp-loading">
+      {error ? <span className="exp-error">{error}</span> : 'Cargando expediente…'}
+    </div>
+  );
 
-  const ahora      = new Date();
-  const proximas   = citas.filter(c => new Date(c.fecha_hora) > ahora && c.estado !== 'cancelada');
-  const historial  = citas.filter(c => new Date(c.fecha_hora) <= ahora || c.estado === 'completada');
+  const ahora    = new Date();
+  const proximas = citas.filter(c => new Date(c.fecha_hora) > ahora && c.estado !== 'cancelada');
+  const historial = citas.filter(c => new Date(c.fecha_hora) <= ahora || c.estado === 'completada');
 
   return (
     <div className="exp-wrapper">
 
-      {/* Header */}
       <div className="exp-header">
         <button className="exp-back" onClick={onBack}>‹ Pacientes</button>
         <div className="exp-title">
@@ -130,7 +133,7 @@ export function ExpedienteView({ pacienteId, onBack }) {
           <div>
             <h2>{paciente.nombre}</h2>
             <span className="exp-sub">
-              {citas.length} cita{citas.length !== 1 ? 's' : ''} · {visitas.length} visita{visitas.length !== 1 ? 's' : ''}
+              {citas.length} cita{citas.length !== 1 ? 's' : ''} · {notas.length} nota{notas.length !== 1 ? 's' : ''}
             </span>
           </div>
         </div>
@@ -139,16 +142,17 @@ export function ExpedienteView({ pacienteId, onBack }) {
         </button>
       </div>
 
-      {/* Datos personales */}
+      {error && <p className="exp-error">{error}</p>}
+
       <section className="exp-card">
         <h3>Datos personales</h3>
         {editando ? (
           <div className="exp-form">
             {[
-              { key: 'nombre',          label: 'Nombre',           type: 'text'  },
-              { key: 'email',           label: 'Email',            type: 'email' },
-              { key: 'telefono',        label: 'Teléfono',         type: 'tel'   },
-              { key: 'fecha_nacimiento',label: 'Fecha de nacimiento', type: 'date'},
+              { key: 'nombre',           label: 'Nombre',              type: 'text'  },
+              { key: 'email',            label: 'Email',               type: 'email' },
+              { key: 'telefono',         label: 'Teléfono',            type: 'tel'   },
+              { key: 'fecha_nacimiento', label: 'Fecha de nacimiento', type: 'date'  },
             ].map(({ key, label, type }) => (
               <label key={key}>{label}
                 <input type={type} value={form[key]}
@@ -165,15 +169,14 @@ export function ExpedienteView({ pacienteId, onBack }) {
           </div>
         ) : (
           <div className="exp-datos">
-            <DataRow label="Email"    value={paciente.email            || '—'} />
-            <DataRow label="Teléfono" value={paciente.telefono         || '—'} />
+            <DataRow label="Email"      value={paciente.email            || '—'} />
+            <DataRow label="Teléfono"   value={paciente.telefono         || '—'} />
             <DataRow label="Nacimiento" value={paciente.fecha_nacimiento || '—'} />
-            <DataRow label="Notas"    value={paciente.notas_generales  || '—'} />
+            <DataRow label="Notas"      value={paciente.notas_generales  || '—'} />
           </div>
         )}
       </section>
 
-      {/* Tabs */}
       <div className="exp-tabs">
         {[
           { id: 'proximas',  label: `Próximas (${proximas.length})`  },
@@ -188,7 +191,6 @@ export function ExpedienteView({ pacienteId, onBack }) {
         ))}
       </div>
 
-      {/* Tab: Próximas citas */}
       {tab === 'proximas' && (
         <section className="exp-card">
           {proximas.length === 0
@@ -196,7 +198,6 @@ export function ExpedienteView({ pacienteId, onBack }) {
             : proximas.map(cita => (
                 <CitaRow key={cita.id} cita={cita}
                   terapeuta={terapeutas[cita.terapeuta_id]}
-                  visitas={visitas}
                   onRegistrarVisita={handleRegistrarVisita}
                   showRegistrar />
               ))
@@ -204,7 +205,6 @@ export function ExpedienteView({ pacienteId, onBack }) {
         </section>
       )}
 
-      {/* Tab: Historial */}
       {tab === 'historial' && (
         <section className="exp-card">
           {historial.length === 0
@@ -212,7 +212,6 @@ export function ExpedienteView({ pacienteId, onBack }) {
             : historial.map(cita => (
                 <CitaRow key={cita.id} cita={cita}
                   terapeuta={terapeutas[cita.terapeuta_id]}
-                  visitas={visitas}
                   onRegistrarVisita={handleRegistrarVisita}
                   showRegistrar />
               ))
@@ -220,7 +219,6 @@ export function ExpedienteView({ pacienteId, onBack }) {
         </section>
       )}
 
-      {/* Tab: Notas clínicas */}
       {tab === 'notas' && (
         <section className="exp-card">
           <div className="nota-form">
@@ -230,7 +228,7 @@ export function ExpedienteView({ pacienteId, onBack }) {
               {citas.map(c => (
                 <option key={c.id} value={c.id}>
                   {new Date(c.fecha_hora).toLocaleDateString('es-MX', {
-                    day:'2-digit', month:'short', year:'numeric'
+                    day: '2-digit', month: 'short', year: 'numeric',
                   })} — {terapeutas[c.terapeuta_id]?.nombre ?? 'Terapeuta'}
                 </option>
               ))}
@@ -251,7 +249,7 @@ export function ExpedienteView({ pacienteId, onBack }) {
                   <div className="nota-meta">
                     <span>{new Date(nota.fecha).toLocaleDateString('es-MX', {
                       day: '2-digit', month: 'short', year: 'numeric',
-                      hour: '2-digit', minute: '2-digit'
+                      hour: '2-digit', minute: '2-digit',
                     })}</span>
                     {nota.cita_id && (
                       <span className="nota-cita-ref">
@@ -280,8 +278,7 @@ function DataRow({ label, value }) {
   );
 }
 
-function CitaRow({ cita, terapeuta, visitas, onRegistrarVisita, showRegistrar }) {
-  const tieneVisita = visitas.some(v => v.cita_id === cita.id);
+function CitaRow({ cita, terapeuta, onRegistrarVisita, showRegistrar }) {
   const badge = ESTADO_BADGE[cita.estado] ?? ESTADO_BADGE.pendiente;
 
   return (
@@ -289,26 +286,26 @@ function CitaRow({ cita, terapeuta, visitas, onRegistrarVisita, showRegistrar })
       <div className="cita-row-main">
         <div className="cita-fecha">
           {new Date(cita.fecha_hora).toLocaleDateString('es-MX', {
-            weekday: 'short', day: '2-digit', month: 'short', year: 'numeric'
+            weekday: 'short', day: '2-digit', month: 'short', year: 'numeric',
           })}
           <span className="cita-hora">
             {new Date(cita.fecha_hora).toLocaleTimeString('es-MX', {
-              hour: '2-digit', minute: '2-digit'
+              hour: '2-digit', minute: '2-digit',
             })}
           </span>
         </div>
         <div className="cita-terapeuta">
-          {terapeuta?.nombre ?? 'Terapeuta'} · {cita.duracion_minutos ?? 60} min · {cita.tipo}
+          {terapeuta?.nombre ?? cita.terapeuta_nombre ?? 'Terapeuta'} · {cita.duracion_minutos ?? 60} min · {cita.tipo}
         </div>
       </div>
       <div className="cita-row-right">
         <span className={`badge ${badge.cls}`}>{badge.label}</span>
-        {showRegistrar && !tieneVisita && cita.estado !== 'cancelada' && (
+        {showRegistrar && cita.estado !== 'cancelada' && cita.estado !== 'completada' && (
           <button className="btn-visita" onClick={() => onRegistrarVisita(cita)}>
             Registrar visita
           </button>
         )}
-        {tieneVisita && <span className="visita-ok">✓ Visita</span>}
+        {cita.estado === 'completada' && <span className="visita-ok">✓ Completada</span>}
       </div>
     </div>
   );

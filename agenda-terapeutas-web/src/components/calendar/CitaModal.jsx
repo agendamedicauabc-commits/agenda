@@ -1,110 +1,89 @@
 import { useState, useEffect } from 'react';
-import { db } from '../../db/db';
+import { authService } from '../../services/authService';
+import { citasService } from '../../services/citasService';
 import './CitaModal.css';
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+
+async function apiFetch(path, options = {}) {
+  const res = await authService.fetchWithAuth(`${API_URL}${path}`, options);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error ?? `Error ${res.status}`);
+  }
+  return res.json();
+}
 
 const ESTADOS = ['pendiente', 'confirmada', 'cancelada', 'completada'];
 const TIPOS   = ['presencial', 'videollamada'];
 
-export function CitaModal({ data, terapeutas, onClose, onSave }) {
+function toLocalISO(date) {
+  const d = new Date(date);
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 16);
+}
+
+export function CitaModal({ data, terapeutas: terapeutasProp, onClose, onSave }) {
   const esNueva = !data.citaId;
+  const isCompleted = data.estado === 'completada';
 
-  const [pacientes,  setPacientes]  = useState([]);
-  const [pacienteId, setPacienteId] = useState(data.paciente_id ?? '');
-  const [terapeutaId,setTerapeutaId]= useState(data.terapeuta_id ?? terapeutas[0]?.id ?? '');
-  const [fechaHora,  setFechaHora]  = useState(
-    data.start ? toLocalISO(data.start) : toLocalISO(new Date())
-  );
-  const [duracion,   setDuracion]   = useState(data.duracion_minutos ?? 60);
-  const [estado,     setEstado]     = useState(data.estado ?? 'pendiente');
-  const [tipo,       setTipo]       = useState(data.tipo ?? 'presencial');
-  const [notas,      setNotas]      = useState(data.notas ?? '');
-  const [saving,     setSaving]     = useState(false);
-  const [error,      setError]      = useState('');
+  const [pacientes,        setPacientes]        = useState([]);
+  const [terapeutasLocales,setTerapeutasLocales] = useState(terapeutasProp ?? []);
+  const [pacienteId,       setPacienteId]        = useState(data.paciente_id  ?? '');
+  const [terapeutaId,      setTerapeutaId]       = useState(data.terapeuta_id ?? terapeutasProp[0]?.id ?? '');
+  const [fechaHora,        setFechaHora]         = useState(data.start ? toLocalISO(data.start) : toLocalISO(new Date()));
+  const [duracion,         setDuracion]          = useState(data.duracion_minutos ?? 60);
+  const [estado,           setEstado]            = useState(data.estado ?? 'pendiente');
+  const [tipo,             setTipo]              = useState(data.tipo   ?? 'presencial');
+  const [notas,            setNotas]             = useState(data.notas  ?? '');
+  const [saving,           setSaving]            = useState(false);
+  const [error,            setError]             = useState('');
 
+  // Cargar pacientes y terapeutas (si la prop llegó vacía)
   useEffect(() => {
-    db.pacientes.toArray().then(lista =>
-      setPacientes(lista.filter(p => !p.deleted_at))
-    );
+    Promise.all([
+      apiFetch('/pacientes?limit=500'),
+      terapeutasProp.length === 0
+        ? apiFetch('/terapeutas?soloActivos=true')
+        : Promise.resolve(null),
+    ])
+      .then(([{ pacientes: lista }, tRes]) => {
+        setPacientes(lista);
+        if (tRes) setTerapeutasLocales(tRes.terapeutas);
+      })
+      .catch(e => setError(e.message));
   }, []);
 
-  function toLocalISO(date) {
-    const d = new Date(date);
-    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
-    return d.toISOString().slice(0, 16);
-  }
-
-  // Verificar si hay bloqueos que conflicten con la cita
-  const checkBloqueo = async (terapId, inicio, fin) => {
-    const bloqueos = await db.bloqueos
-      .where('terapeuta_id').equals(terapId)
-      .toArray();
-    
-    const inicioTime = new Date(inicio).getTime();
-    const finTime = new Date(fin).getTime();
-
-    for (const bloqueo of bloqueos) {
-      const bloqInicio = new Date(bloqueo.fecha_inicio).getTime();
-      const bloqFin = new Date(bloqueo.fecha_fin).getTime();
-      
-      // Verificar overlap: cita overlap con bloqueo si:
-      // inicio_cita < fin_bloqueo AND fin_cita > inicio_bloqueo
-      if (inicioTime < bloqFin && finTime > bloqInicio) {
-        return true; // Hay conflicto
-      }
+  // Si cargaron terapeutas y aún no hay uno seleccionado, seleccionar el primero
+  useEffect(() => {
+    if (!terapeutaId && terapeutasLocales.length > 0) {
+      setTerapeutaId(terapeutasLocales[0].id);
     }
-    return false; // Sin conflictos
-  };
+  }, [terapeutasLocales]);
 
   const handleSave = async () => {
     if (!pacienteId)  return setError('Selecciona un paciente');
     if (!terapeutaId) return setError('Selecciona un terapeuta');
-    
     setSaving(true);
+    setError('');
     try {
-      const fechaInicioISO = new Date(fechaHora).toISOString();
-      const duracionMs = Number(duracion) * 60 * 1000;
-      const fechaFinISO = new Date(new Date(fechaHora).getTime() + duracionMs).toISOString();
-
-      // Verificar bloqueos (solo si es cita nueva)
+      const payload = {
+        paciente_id:      pacienteId,
+        terapeuta_id:     terapeutaId,
+        fecha_hora:       new Date(fechaHora).toISOString(),
+        duracion_minutos: Number(duracion),
+        estado,
+        tipo,
+        notas,
+      };
       if (esNueva) {
-        const hayBloqueo = await checkBloqueo(terapeutaId, fechaInicioISO, fechaFinISO);
-        if (hayBloqueo) {
-          return setError('❌ El terapeuta tiene un bloqueo en ese horario');
-        }
-      }
-
-      const now = new Date().toISOString();
-      if (esNueva) {
-        await db.citas.add({
-          id:               crypto.randomUUID(),
-          paciente_id:      pacienteId,
-          terapeuta_id:     terapeutaId,
-          fecha_hora:       fechaInicioISO,
-          duracion_minutos: Number(duracion),
-          estado,
-          tipo,
-          notas,
-          created_at:  now,
-          updated_at:  now,
-          deleted_at:  null,
-          sync_status: 'local',
-        });
+        await citasService.crear(payload);
       } else {
-        await db.citas.update(data.citaId, {
-          paciente_id:      pacienteId,
-          terapeuta_id:     terapeutaId,
-          fecha_hora:       fechaInicioISO,
-          duracion_minutos: Number(duracion),
-          estado,
-          tipo,
-          notas,
-          updated_at:  now,
-          sync_status: 'local',
-        });
+        await citasService.actualizar(data.citaId, payload);
       }
       onSave();
-    } catch (err) {
-      setError('Error al guardar');
+    } catch (e) {
+      setError(e.message);
     } finally {
       setSaving(false);
     }
@@ -112,13 +91,12 @@ export function CitaModal({ data, terapeutas, onClose, onSave }) {
 
   const handleDelete = async () => {
     if (!confirm('¿Cancelar esta cita?')) return;
-    const now = new Date().toISOString();
-    await db.citas.update(data.citaId, {
-      deleted_at:  now,
-      updated_at:  now,
-      sync_status: 'local',
-    });
-    onSave();
+    try {
+      await citasService.actualizar(data.citaId, { estado: 'cancelada' });
+      onSave();
+    } catch (e) {
+      setError(e.message);
+    }
   };
 
   return (
@@ -133,7 +111,7 @@ export function CitaModal({ data, terapeutas, onClose, onSave }) {
 
         <div className="modal-body">
           <label>Paciente
-            <select value={pacienteId} onChange={e => setPacienteId(e.target.value)}>
+            <select value={pacienteId} onChange={e => setPacienteId(e.target.value)} disabled={isCompleted}>
               <option value="">— selecciona —</option>
               {pacientes.map(p => (
                 <option key={p.id} value={p.id}>{p.nombre}</option>
@@ -142,8 +120,9 @@ export function CitaModal({ data, terapeutas, onClose, onSave }) {
           </label>
 
           <label>Terapeuta
-            <select value={terapeutaId} onChange={e => setTerapeutaId(e.target.value)}>
-              {terapeutas.map(t => (
+            <select value={terapeutaId} onChange={e => setTerapeutaId(e.target.value)} disabled={isCompleted}>
+              <option value="">— selecciona —</option>
+              {terapeutasLocales.map(t => (
                 <option key={t.id} value={t.id}>{t.nombre}</option>
               ))}
             </select>
@@ -151,11 +130,12 @@ export function CitaModal({ data, terapeutas, onClose, onSave }) {
 
           <label>Fecha y hora
             <input type="datetime-local" value={fechaHora}
-              onChange={e => setFechaHora(e.target.value)} />
+              onChange={e => setFechaHora(e.target.value)}
+              disabled={isCompleted} />
           </label>
 
           <label>Duración
-            <select value={duracion} onChange={e => setDuracion(e.target.value)}>
+            <select value={duracion} onChange={e => setDuracion(e.target.value)} disabled={isCompleted}>
               {[30, 45, 60, 90].map(m => (
                 <option key={m} value={m}>{m} min</option>
               ))}
@@ -164,12 +144,12 @@ export function CitaModal({ data, terapeutas, onClose, onSave }) {
 
           <div className="modal-row">
             <label>Estado
-              <select value={estado} onChange={e => setEstado(e.target.value)}>
+              <select value={estado} onChange={e => setEstado(e.target.value)} disabled={isCompleted}>
                 {ESTADOS.map(s => <option key={s} value={s}>{s}</option>)}
               </select>
             </label>
             <label>Tipo
-              <select value={tipo} onChange={e => setTipo(e.target.value)}>
+              <select value={tipo} onChange={e => setTipo(e.target.value)} disabled={isCompleted}>
                 {TIPOS.map(s => <option key={s} value={s}>{s}</option>)}
               </select>
             </label>
@@ -178,20 +158,23 @@ export function CitaModal({ data, terapeutas, onClose, onSave }) {
           <label>Notas
             <textarea rows={3} value={notas}
               onChange={e => setNotas(e.target.value)}
-              placeholder="Observaciones opcionales..." />
+              placeholder="Observaciones opcionales…"
+              disabled={isCompleted} />
           </label>
         </div>
 
         <div className="modal-footer">
-          {!esNueva && (
+          {!esNueva && !isCompleted && (
             <button className="btn-delete" onClick={handleDelete}>
               Cancelar cita
             </button>
           )}
           <button className="btn-secondary" onClick={onClose}>Cerrar</button>
-          <button className="btn-primary" onClick={handleSave} disabled={saving}>
-            {saving ? 'Guardando…' : 'Guardar'}
-          </button>
+          {!isCompleted && (
+            <button className="btn-primary" onClick={handleSave} disabled={saving}>
+              {saving ? 'Guardando…' : 'Guardar'}
+            </button>
+          )}
         </div>
       </div>
     </div>
