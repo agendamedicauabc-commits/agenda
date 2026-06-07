@@ -3,29 +3,40 @@ const { pool } = require('../db/client');
 module.exports = async function pacientesRoutes(fastify) {
 
   // ── GET /pacientes ────────────────────────────────────────────────
-  fastify.get('/pacientes', {
-    preHandler: [fastify.verifyToken],
-  }, async (request, reply) => {
-    const { busqueda, limit = 50, offset = 0 } = request.query;
+fastify.get('/pacientes', {
+  preHandler: [fastify.verifyToken],
+}, async (request, reply) => {
+  const { busqueda, limit = 50, offset = 0 } = request.query;
+  const { rol, id: userId } = request.user;
 
-    let query  = `SELECT * FROM pacientes WHERE deleted_at IS NULL`;
-    const params = [];
+  let query    = `SELECT * FROM pacientes WHERE deleted_at IS NULL`;
+  const params = [];
 
-    if (busqueda) {
-      params.push(`%${busqueda}%`);
-      query += ` AND (nombre ILIKE $${params.length}
-                   OR email ILIKE $${params.length}
-                   OR telefono ILIKE $${params.length})`;
-    }
+  if (rol === 'terapeuta') {
+    const { rows: [ter] } = await pool.query(
+      'SELECT id FROM terapeutas WHERE usuario_id = $1 AND deleted_at IS NULL',
+      [userId]
+    );
+    if (!ter) return reply.send({ pacientes: [] });
+    params.push(ter.id);
+    query += ` AND terapeuta_id = $${params.length}`;
+  }
 
-    params.push(limit, offset);
-    query += ` ORDER BY nombre ASC
-               LIMIT $${params.length - 1}
-               OFFSET $${params.length}`;
+  if (busqueda) {
+    params.push(`%${busqueda}%`);
+    query += ` AND (nombre ILIKE $${params.length}
+                 OR email  ILIKE $${params.length}
+                 OR telefono ILIKE $${params.length})`;
+  }
 
-    const { rows } = await pool.query(query, params);
-    return reply.send({ pacientes: rows });
-  });
+  params.push(limit, offset);
+  query += ` ORDER BY nombre ASC
+             LIMIT $${params.length - 1}
+             OFFSET $${params.length}`;
+
+  const { rows } = await pool.query(query, params);
+  return reply.send({ pacientes: rows });
+});
 
   // ── GET /pacientes/:id ────────────────────────────────────────────
   fastify.get('/pacientes/:id', {
@@ -47,54 +58,54 @@ module.exports = async function pacientesRoutes(fastify) {
 
   // ── POST /pacientes ───────────────────────────────────────────────
   fastify.post('/pacientes', {
-    preHandler: [fastify.verifyToken],
-    schema: {
-      body: {
-        type: 'object',
-        required: ['nombre'],
-        properties: {
-          id:               { type: 'string' }, // UUID del cliente
-          nombre:           { type: 'string', minLength: 1 },
-          email:            { type: 'string' },
-          telefono:         { type: 'string' },
-          fecha_nacimiento: { type: 'string' },
-          notas_generales:  { type: 'string' },
-          created_at:       { type: 'string' },
-          updated_at:       { type: 'string' },
-          deleted_at:       { type: 'string' },
-        },
+  preHandler: [fastify.verifyToken],
+  schema: {
+    body: {
+      type: 'object',
+      required: ['nombre'],
+      properties: {
+        id:               { type: 'string' },
+        nombre:           { type: 'string', minLength: 1 },
+        email:            { type: 'string' },
+        telefono:         { type: 'string' },
+        fecha_nacimiento: { type: 'string' },
+        notas_generales:  { type: 'string' },
       },
     },
-  }, async (request, reply) => {
-    const {
-      id, nombre, email = null,
-      telefono = null, fecha_nacimiento = null,
-      notas_generales = null,
-      created_at = null, updated_at = null,
-      deleted_at = null,
-    } = request.body;
+  },
+}, async (request, reply) => {
+  const { rol, id: userId } = request.user;
+  const { id, nombre, email = null, telefono = null,
+          fecha_nacimiento = null, notas_generales = null } = request.body;
 
-    // Si el cliente manda su UUID lo respetamos (offline-first)
-    const { rows } = await pool.query(
-      `INSERT INTO pacientes
-         (id, nombre, email, telefono, fecha_nacimiento, notas_generales, created_at, updated_at, deleted_at)
-       VALUES
-         (COALESCE($1::uuid, gen_random_uuid()), $2, $3, $4, $5, $6,
-          COALESCE($7::timestamptz, NOW()), COALESCE($8::timestamptz, NOW()), $9::timestamptz)
-       ON CONFLICT (id) DO UPDATE SET
-         nombre           = EXCLUDED.nombre,
-         email            = EXCLUDED.email,
-         telefono         = EXCLUDED.telefono,
-         fecha_nacimiento = EXCLUDED.fecha_nacimiento,
-         notas_generales  = EXCLUDED.notas_generales,
-         updated_at       = COALESCE(EXCLUDED.updated_at, NOW())
-       RETURNING *`,
-      [id || null, nombre, email, telefono, fecha_nacimiento, notas_generales,
-       created_at, updated_at, deleted_at]
+  // Si es terapeuta, resolver su terapeuta_id automáticamente
+  let terapeuta_id = null;
+  if (rol === 'terapeuta') {
+    const { rows: [ter] } = await pool.query(
+      'SELECT id FROM terapeutas WHERE usuario_id = $1 AND deleted_at IS NULL',
+      [userId]
     );
+    terapeuta_id = ter?.id ?? null;
+  }
 
-    return reply.code(201).send({ paciente: rows[0] });
-  });
+  const { rows } = await pool.query(
+    `INSERT INTO pacientes
+       (id, nombre, email, telefono, fecha_nacimiento, notas_generales, terapeuta_id)
+     VALUES
+       (COALESCE($1::uuid, gen_random_uuid()), $2, $3, $4, $5, $6, $7)
+     ON CONFLICT (id) DO UPDATE SET
+       nombre           = EXCLUDED.nombre,
+       email            = EXCLUDED.email,
+       telefono         = EXCLUDED.telefono,
+       fecha_nacimiento = EXCLUDED.fecha_nacimiento,
+       notas_generales  = EXCLUDED.notas_generales,
+       updated_at       = NOW()
+     RETURNING *`,
+    [id || null, nombre, email, telefono, fecha_nacimiento, notas_generales, terapeuta_id]
+  );
+
+  return reply.code(201).send({ paciente: rows[0] });
+});
 
   // ── PATCH /pacientes/:id ──────────────────────────────────────────
   fastify.patch('/pacientes/:id', {
@@ -188,4 +199,41 @@ module.exports = async function pacientesRoutes(fastify) {
 
     return reply.send({ notas: rows });
   });
+  // ── POST /pacientes/:id/notas ─────────────────────────────────────
+fastify.post('/pacientes/:id/notas', {
+  preHandler: [fastify.verifyToken],
+  schema: {
+    body: {
+      type: 'object',
+      required: ['contenido'],
+      properties: {
+        contenido:    { type: 'string', minLength: 1 },
+        cita_id:      { type: 'string', nullable: true },
+        terapeuta_id: { type: 'string', nullable: true },
+      },
+    },
+  },
+}, async (request, reply) => {
+  const { id: paciente_id } = request.params;
+  const { contenido, cita_id = null, terapeuta_id = null } = request.body;
+
+  // Verificar que el paciente existe
+  const { rows: pac } = await pool.query(
+    'SELECT id FROM pacientes WHERE id = $1 AND deleted_at IS NULL',
+    [paciente_id]
+  );
+  if (pac.length === 0) {
+    return reply.code(404).send({ error: 'Paciente no encontrado' });
+  }
+
+  const { rows } = await pool.query(
+    `INSERT INTO expediente_notas
+       (paciente_id, cita_id, terapeuta_id, contenido, fecha)
+     VALUES ($1, $2, $3, $4, NOW())
+     RETURNING *`,
+    [paciente_id, cita_id, terapeuta_id, contenido]
+  );
+
+  return reply.code(201).send({ nota: rows[0] });
+});
 };

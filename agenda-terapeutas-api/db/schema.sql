@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS terapeutas (
   id                UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
   usuario_id        UUID        REFERENCES usuarios(id) ON DELETE SET NULL,
   nombre            TEXT        NOT NULL,
+  email             TEXT,
   especialidad      TEXT,
   telefono          TEXT,
   activo            BOOLEAN     NOT NULL DEFAULT true,

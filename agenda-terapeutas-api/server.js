@@ -35,7 +35,17 @@ async function start() {
   await app.register(fp(require('./routes/terapeutas')));
   await app.register(fp(require('./routes/citas')));;
   await app.register(fp(require('./routes/bloqueos')));
+  await app.register(require('./routes/dashboard'));
   
+  // Mostrar rutas registradas en startup (útil para depuración)
+  try {
+    console.log('\n=== Registered routes ===\n');
+    console.log(app.printRoutes());
+    console.log('\n========================\n');
+  } catch (e) {
+    console.error('Error printing routes:', e);
+  }
+
 
   app.get('/health', async () => ({ status: 'ok', ts: new Date() }));
 

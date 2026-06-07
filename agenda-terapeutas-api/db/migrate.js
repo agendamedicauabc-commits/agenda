@@ -10,6 +10,13 @@ async function migrate() {
     console.log('✓ Schema aplicado correctamente');
   } catch (err) {
     console.error('✗ Error aplicando schema:', err.message);
+  }
+
+  try {
+    await pool.query(`ALTER TABLE terapeutas ADD COLUMN IF NOT EXISTS email TEXT;`);
+    console.log('✓ Columna email aplicada en terapeutas si no existía');
+  } catch (err) {
+    console.error('✗ Error aplicando migración adicional:', err.message);
   } finally {
     await pool.end();
   }

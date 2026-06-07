@@ -62,4 +62,17 @@ export const pacientesService = {
     );
     return json(res); // { notas: [...] }
   },
+  async porTerapeuta(terapeutaId) {
+  const res = await authService.fetchWithAuth(
+    `${API_URL}/terapeutas/${terapeutaId}/pacientes`
+  );
+  return json(res); // { pacientes: [...] }
+},
+
+async citasPorTerapeuta(terapeutaId) {
+  const res = await authService.fetchWithAuth(
+    `${API_URL}/terapeutas/${terapeutaId}/citas`
+  );
+  return json(res); // { citas: [...] }
+},
 };

@@ -1,149 +1,171 @@
 import { useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { authService } from './services/authService';
-import { seedDatabase } from './db/seeds';
 import { Dashboard } from './components/Dashboard';
 import { CalendarView } from './components/calendar/CalendarView';
 import { PacientesList } from './components/pacientes/PacientesList';
 import { ExpedienteView } from './components/pacientes/ExpedienteView';
 import { TerapeutasList } from './components/terapeutas/TerapeutasList';
 import { TerapeutaDetalle } from './components/terapeutas/TerapeutaDetalle';
+import { TerapeutaPortal } from './components/terapeutas/TerapeutaPortal';
 import { Login }    from './components/auth/Login';
 import { Register } from './components/auth/Register';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { NuevoPacienteForm } from './components/pacientes/NuevoPacienteForm';
 import { pacientesService } from './services/pacientesService';
 import './App.css';
 
 function AppContent() {
-  const [form, setForm] = useState({
-    nombre: '',
-    email: '',
-    telefono: '',
-    fecha_nacimiento: '',
-    notas_generales: '',
-    deleted_at: '',
-  });
-  const [status, setStatus] = useState('');
-  const [error, setError] = useState('');
-  const [activeTab, setActiveTab] = useState('pacientes');
-  const [selectedPacienteId, setSelectedPacienteId] = useState(null);
-  const [selectedTerapeutaId, setSelectedTerapeutaId] = useState(null);
-  const [refreshPacientes, setRefreshPacientes] = useState(0);
-  const [usuario, setUsuario] = useState(null);
+  const { permisos, usuario } = useAuth();
+
+  const defaultTab = permisos.esAdmin ? 'pacientes' : 'portal';
+
+  const [status,              setStatus]             = useState('');
+  const [error,               setError]              = useState('');
+  const [activeTab,           setActiveTab]          = useState(defaultTab);
+  const [selectedPacienteId,  setSelectedPacienteId] = useState(null);
+  const [selectedTerapeutaId, setSelectedTerapeutaId]= useState(null);
+  const [refreshPacientes,    setRefreshPacientes]   = useState(0);
   const navigate = useNavigate();
 
-  useEffect(() => {
-    seedDatabase();
-    setUsuario(authService.getUsuario());
-  }, []);
+  const availableTabs = permisos.esAdmin
+    ? ['pacientes', 'calendario', 'terapeutas', 'panel', 'dashboard']
+    : permisos.esTerapeuta
+      ? ['portal', 'dashboard']
+      : ['portal'];
 
-  const handleSubmit = async (event) => {
-    event.preventDefault();
-    setError(''); setStatus('');
-    const nombreTrim = form.nombre.trim();
-    if (!nombreTrim) { setError('El nombre es obligatorio'); return; }
-
-    const payload = {
-      nombre: nombreTrim,
-      email: form.email.trim() || null,
-      telefono: form.telefono.trim() || null,
-      fecha_nacimiento: form.fecha_nacimiento || null,
-      notas_generales: form.notas_generales.trim() || null,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    };
-
-    if (form.deleted_at.trim()) {
-      payload.deleted_at = form.deleted_at.trim();
-    }
-
-    try {
-      await pacientesService.crear(payload);
-      setForm({
-        nombre: '',
-        email: '',
-        telefono: '',
-        fecha_nacimiento: '',
-        notas_generales: '',
-        deleted_at: '',
-      });
-      setStatus('Paciente guardado');
-      setRefreshPacientes(p => p + 1);
-    } catch (e) {
-      setError(e.message ?? 'Error al guardar el paciente');
-    }
+  const TAB_LABELS = {
+    pacientes:  'Pacientes',
+    calendario: 'Calendario',
+    terapeutas: 'Terapeutas',
+    panel:      'Panel',
+    portal:     'Mi Portal',
+    dashboard:  'Dashboard',
   };
+
+  useEffect(() => {
+    if (!availableTabs.includes(activeTab)) {
+      setActiveTab(availableTabs[0]);
+      setSelectedPacienteId(null);
+      setSelectedTerapeutaId(null);
+    }
+  }, [permisos]);
+
   const handleLogout = async () => {
     await authService.logout();
     navigate('/login');
   };
 
+  const handleNavClick = (tab) => {
+    setActiveTab(tab);
+    setSelectedPacienteId(null);
+    setSelectedTerapeutaId(null);
+  };
+
   return (
     <main className="app-container">
+
+      {/* ── Header barra ────────────────────────────────────────────── */}
       <header className="app-header">
-        <div className="header-left"><h1>Agenda Terapeutas</h1></div>
+        <div className="header-left">
+          <h1>Agenda Terapeutas</h1>
+        </div>
+
         <nav className="app-nav">
-          {['pacientes','calendario','terapeutas','panel'].map(tab => (
-            <button key={tab}
+          {availableTabs.map(tab => (
+            <button
+              key={tab}
               className={`nav-btn ${activeTab === tab ? 'active' : ''}`}
-              onClick={() => { setActiveTab(tab); setSelectedPacienteId(null); setSelectedTerapeutaId(null); }}>
-              {tab.charAt(0).toUpperCase() + tab.slice(1)}
+              onClick={() => handleNavClick(tab)}
+            >
+              {TAB_LABELS[tab]}
             </button>
           ))}
         </nav>
+
         <div className="header-right">
-          {usuario && <span className="user-email">{usuario.email}</span>}
-          <button className="logout-btn" onClick={handleLogout}>Cerrar sesión</button>
+          {usuario && (
+            <span className="user-email">
+              {usuario.email}
+              <span style={{
+                marginLeft: '0.4rem',
+                fontSize: 11,
+                padding: '2px 6px',
+                borderRadius: 8,
+                background: permisos.esAdmin ? '#E1F5EE' : '#EEEDFE',
+                color:      permisos.esAdmin ? '#0F6E56' : '#534AB7',
+              }}>
+                {permisos.esAdmin ? 'Admin' : 'Terapeuta'}
+              </span>
+            </span>
+          )}
+          <button className="logout-btn" onClick={handleLogout}>
+            Cerrar sesión
+          </button>
         </div>
       </header>
 
-      {activeTab === 'pacientes' && (
-        <div className="pacientes-layout">
-          <section className="form-section paciente-form-card">
-            <h2>Nuevo paciente</h2>
-            <form onSubmit={handleSubmit}>
-              <input type="text" value={form.nombre}
-                onChange={e => setForm(f => ({ ...f, nombre: e.target.value }))}
-                placeholder="Nombre del paciente"
-                required />
-              <input type="email" value={form.email}
-                onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
-                placeholder="Email" />
-              <input type="tel" value={form.telefono}
-                onChange={e => setForm(f => ({ ...f, telefono: e.target.value }))}
-                placeholder="Teléfono" />
-              <input type="date" value={form.fecha_nacimiento}
-                onChange={e => setForm(f => ({ ...f, fecha_nacimiento: e.target.value }))}
-                placeholder="Fecha de nacimiento" />
-              <textarea value={form.notas_generales}
-                onChange={e => setForm(f => ({ ...f, notas_generales: e.target.value }))}
-                placeholder="Notas generales" rows={3} />
-              <button type="submit">Guardar paciente</button>
-            </form>
-            {status && <p className="status success">{status}</p>}
-            {error  && <p className="status error">{error}</p>}
-          </section>
-          <section className="paciente-list-area">
-            {selectedPacienteId
-              ? <ExpedienteView pacienteId={selectedPacienteId} onBack={() => setSelectedPacienteId(null)} />
-              : <PacientesList refreshKey={refreshPacientes} onSelectPaciente={setSelectedPacienteId} />
-            }
-          </section>
-        </div>
-      )}
-      {activeTab === 'calendario'  && <CalendarView />}
-      {activeTab === 'terapeutas'  && (
-        selectedTerapeutaId
-          ? <TerapeutaDetalle terapeutaId={selectedTerapeutaId} onBack={() => setSelectedTerapeutaId(null)} />
-          : <TerapeutasList onSelectTerapeuta={setSelectedTerapeutaId} />
-      )}
-      {activeTab === 'panel' && <Dashboard />}
+      {/* ── Contenido principal ─────────────────────────────────────── */}
+      <div className="app-main">
+
+        {/* Pacientes */}
+        {activeTab === 'pacientes' && permisos.esAdmin && (
+          <div className="pacientes-layout">
+            <section className="form-section paciente-form-card">
+              <NuevoPacienteForm
+                onCreado={() => setRefreshPacientes(p => p + 1)}
+              />
+            </section>
+            <section className="paciente-list-area">
+              {selectedPacienteId
+                ? <ExpedienteView
+                    pacienteId={selectedPacienteId}
+                    onBack={() => setSelectedPacienteId(null)} />
+                : <PacientesList
+                    refreshKey={refreshPacientes}
+                    onSelectPaciente={setSelectedPacienteId} />
+              }
+            </section>
+          </div>
+        )}
+
+        {/* Calendario */}
+        {activeTab === 'calendario' && permisos.esAdmin && (
+          <CalendarView />
+        )}
+
+        {/* Terapeutas */}
+        {activeTab === 'terapeutas' && permisos.esAdmin && (
+          selectedTerapeutaId
+            ? <TerapeutaDetalle
+                terapeutaId={selectedTerapeutaId}
+                onBack={() => setSelectedTerapeutaId(null)} />
+            : <TerapeutasList onSelectTerapeuta={setSelectedTerapeutaId} />
+        )}
+
+        {/* Panel / Dashboard */}
+        {activeTab === 'panel' && permisos.esAdmin && (
+          <Dashboard />
+        )}
+
+        {/* Dashboard (accesible también por terapeutas) */}
+        {activeTab === 'dashboard' && permisos.verDashboard && (
+          <Dashboard />
+        )}
+
+        {/* Portal terapeuta */}
+        {activeTab === 'portal' && permisos.esTerapeuta && (
+          <TerapeutaPortal />
+        )}
+
+      </div>
     </main>
   );
 }
 
-// ── Auth guard a nivel de App — fuera del router ──────────────────────
+// ── Auth guard ────────────────────────────────────────────────────────
 function App() {
-  const [authState, setAuthState] = useState('checking'); // 'checking' | 'ok' | 'out'
+  const [authState, setAuthState] = useState('checking');
 
   useEffect(() => {
     const check = async () => {
@@ -160,30 +182,46 @@ function App() {
   }, []);
 
   useEffect(() => {
-    const onLogin = () => setAuthState('ok');
+    const onLogin  = () => setAuthState('ok');
     const onLogout = () => setAuthState('out');
-    window.addEventListener('auth:login', onLogin);
+    window.addEventListener('auth:login',  onLogin);
     window.addEventListener('auth:logout', onLogout);
     return () => {
-      window.removeEventListener('auth:login', onLogin);
+      window.removeEventListener('auth:login',  onLogin);
       window.removeEventListener('auth:logout', onLogout);
     };
   }, []);
 
   if (authState === 'checking') {
-    return <div style={{
-      display: 'flex', alignItems: 'center', justifyContent: 'center',
-      height: '100vh', fontSize: '16px', color: '#888'
-    }}>Cargando...</div>;
+    return (
+      <div style={{
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        height: '100vh', fontSize: '15px', color: '#888',
+      }}>
+        Cargando...
+      </div>
+    );
   }
 
   return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/login"    element={authState === 'ok' ? <Navigate to="/" replace /> : <Login onLogin={() => setAuthState('ok')} />} />
-        <Route path="/register" element={<Register />} />
-        <Route path="/*"        element={authState === 'ok' ? <AppContent /> : <Navigate to="/login" replace />} />
-      </Routes>
+      <AuthProvider>
+        <Routes>
+          <Route
+            path="/login"
+            element={authState === 'ok'
+              ? <Navigate to="/" replace />
+              : <Login onLogin={() => setAuthState('ok')} />}
+          />
+          <Route path="/register" element={<Register />} />
+          <Route
+            path="/*"
+            element={authState === 'ok'
+              ? <AppContent />
+              : <Navigate to="/login" replace />}
+          />
+        </Routes>
+      </AuthProvider>
     </BrowserRouter>
   );
 }

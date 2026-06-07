@@ -91,26 +91,69 @@ export function CalendarView() {
   }, [filtroId]);
 
   useEffect(() => { loadData(); }, [loadData]);
+const handleSelectSlot = ({ start, action }) => {
+  if (filtroId !== 'todos') {
 
-  const handleSelectSlot = ({ start }) => {
-    if (filtroId !== 'todos') {
-      const bloqueosDelTerapeuta = bloqueos[filtroId] ?? [];
-      const slotTime = new Date(start).getTime();
-      const hasBloqueo = bloqueosDelTerapeuta.some(b => {
-        const bloqInicio = new Date(b.fecha_inicio).getTime();
-        const bloqFin    = new Date(b.fecha_fin).getTime();
-        return slotTime >= bloqInicio && slotTime < bloqFin;
-      });
-      if (hasBloqueo) {
-        alert('❌ Este horario está bloqueado por el terapeuta');
+    // ── Validar bloqueos ──────────────────────────────────────────
+    const bloqueosDelTerapeuta = bloqueos[filtroId] ?? [];
+    const slotTime = new Date(start).getTime();
+    const hasBloqueo = bloqueosDelTerapeuta.some(b => {
+      const bloqInicio = new Date(b.fecha_inicio).getTime();
+      const bloqFin    = new Date(b.fecha_fin).getTime();
+      return slotTime >= bloqInicio && slotTime < bloqFin;
+    });
+    if (hasBloqueo) {
+      alert('❌ Este horario está bloqueado por el terapeuta');
+      return;
+    }
+
+    // ── Validar horario disponible ────────────────────────────────
+    const horariosTerapeuta = blockedSlots[filtroId] ?? [];
+
+    if (horariosTerapeuta.length > 0) {
+      const diaSemana = new Date(start).getDay();
+
+      if (view === 'month') {
+        // En mes: verificar si el terapeuta trabaja ese día de la semana
+        const trabajaEseDia = horariosTerapeuta.some(h => h.dia_semana === diaSemana);
+        if (!trabajaEseDia) {
+          alert('❌ El terapeuta no atiende ese día');
+          return;
+        }
+        // En mes abrimos directo el modal con la hora de inicio del horario ese día
+        const horarioDelDia = horariosTerapeuta.find(h => h.dia_semana === diaSemana);
+        const [hIni, mIni]  = horarioDelDia.hora_inicio.split(':').map(Number);
+        const startConHora  = new Date(start);
+        startConHora.setHours(hIni, mIni, 0, 0);
+        setModal({ open: true, data: { start: startConHora, citaId: null } });
         return;
       }
-      setSlotMenu({ open: true, start });
-    } else {
-      setModal({ open: true, data: { start, citaId: null } });
-    }
-  };
 
+      // En semana y día: validar hora específica
+      const hora     = new Date(start).getHours();
+      const minutos  = new Date(start).getMinutes();
+      const totalMin = hora * 60 + minutos;
+
+      const dentroDeHorario = horariosTerapeuta.some(h => {
+        const [hIni, mIni] = h.hora_inicio.split(':').map(Number);
+        const [hFin, mFin] = h.hora_fin.split(':').map(Number);
+        const inicioMin    = hIni * 60 + mIni;
+        const finMin       = hFin * 60 + mFin;
+        return h.dia_semana === diaSemana && totalMin >= inicioMin && totalMin < finMin;
+      });
+
+      if (!dentroDeHorario) {
+        alert('❌ El terapeuta no tiene disponibilidad en este horario');
+        return;
+      }
+    }
+
+    setSlotMenu({ open: true, start });
+
+  } else {
+    setModal({ open: true, data: { start, citaId: null } });
+  }
+};
   const handleSelectEvent = (event) => {
     setModal({ open: true, data: { ...event.resource, citaId: event.id } });
   };

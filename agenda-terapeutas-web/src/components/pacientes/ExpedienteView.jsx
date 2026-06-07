@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { pacientesService } from '../../services/pacientesService';
 import { citasService } from '../../services/citasService';
 import { authService } from '../../services/authService';
+import { NotaEditor } from '../editor/NotaEditor';
 import './ExpedienteView.css';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -31,19 +32,24 @@ export function ExpedienteView({ pacienteId, onBack }) {
   const [form,       setForm]       = useState({});
   const [nuevaNota,  setNuevaNota]  = useState({ citaId: '', contenido: '' });
   const [saving,     setSaving]     = useState(false);
+  const [savingNota, setSavingNota] = useState(false);
   const [tab,        setTab]        = useState('historial');
   const [error,      setError]      = useState('');
 
   const loadData = useCallback(async () => {
     setError('');
     try {
-      const [{ paciente: pac }, { citas: todasCitas }, { notas: todasNotas }, { terapeutas: tList }] =
-        await Promise.all([
-          pacientesService.obtener(pacienteId),
-          pacientesService.citas(pacienteId),
-          pacientesService.notas(pacienteId),
-          apiFetch('/terapeutas'),
-        ]);
+      const [
+        { paciente: pac },
+        { citas: todasCitas },
+        { notas: todasNotas },
+        { terapeutas: tList },
+      ] = await Promise.all([
+        pacientesService.obtener(pacienteId),
+        pacientesService.citas(pacienteId),
+        pacientesService.notas(pacienteId),
+        apiFetch('/terapeutas'),
+      ]);
 
       const tMap = {};
       tList.forEach(t => { tMap[t.id] = t; });
@@ -80,11 +86,9 @@ export function ExpedienteView({ pacienteId, onBack }) {
     }
   };
 
-  // ── Registrar visita (marca cita como completada y crea visita) ─────
+  // ── Registrar visita ──────────────────────────────────────────────
   const handleRegistrarVisita = async (cita) => {
     try {
-      // El backend expone POST /citas/:id/completar que marca la cita como
-      // completada y crea el registro de visita si no existe.
       await citasService.completar(cita.id);
       loadData();
     } catch (e) {
@@ -94,22 +98,29 @@ export function ExpedienteView({ pacienteId, onBack }) {
 
   // ── Guardar nota clínica ──────────────────────────────────────────
   const handleSaveNota = async () => {
-    if (!nuevaNota.contenido.trim()) return;
+    // contenido puede ser HTML vacío como <p></p>, verificar texto real
+    const textoPlano = nuevaNota.contenido.replace(/<[^>]*>/g, '').trim();
+    if (!textoPlano) return;
+
+    setSavingNota(true);
     try {
       await apiFetch(`/pacientes/${pacienteId}/notas`, {
         method: 'POST',
         body: JSON.stringify({
-          contenido:    nuevaNota.contenido.trim(),
+          contenido:    nuevaNota.contenido,
           cita_id:      nuevaNota.citaId || null,
           terapeuta_id: nuevaNota.citaId
             ? citas.find(c => c.id === nuevaNota.citaId)?.terapeuta_id ?? null
             : null,
         }),
       });
-      setNuevaNota({ citaId: '', contenido: '' });
+      // Resetear el editor limpiando el contenido
+      setNuevaNota({ citaId: nuevaNota.citaId, contenido: '' });
       loadData();
     } catch (e) {
       alert(e.message);
+    } finally {
+      setSavingNota(false);
     }
   };
 
@@ -119,13 +130,14 @@ export function ExpedienteView({ pacienteId, onBack }) {
     </div>
   );
 
-  const ahora    = new Date();
-  const proximas = citas.filter(c => new Date(c.fecha_hora) > ahora && c.estado !== 'cancelada');
+  const ahora     = new Date();
+  const proximas  = citas.filter(c => new Date(c.fecha_hora) > ahora && c.estado !== 'cancelada');
   const historial = citas.filter(c => new Date(c.fecha_hora) <= ahora || c.estado === 'completada');
 
   return (
     <div className="exp-wrapper">
 
+      {/* ── Header ─────────────────────────────────────────────────── */}
       <div className="exp-header">
         <button className="exp-back" onClick={onBack}>‹ Pacientes</button>
         <div className="exp-title">
@@ -144,6 +156,7 @@ export function ExpedienteView({ pacienteId, onBack }) {
 
       {error && <p className="exp-error">{error}</p>}
 
+      {/* ── Datos personales ────────────────────────────────────────── */}
       <section className="exp-card">
         <h3>Datos personales</h3>
         {editando ? (
@@ -177,9 +190,10 @@ export function ExpedienteView({ pacienteId, onBack }) {
         )}
       </section>
 
+      {/* ── Tabs ────────────────────────────────────────────────────── */}
       <div className="exp-tabs">
         {[
-          { id: 'proximas',  label: `Próximas (${proximas.length})`  },
+          { id: 'proximas',  label: `Próximas (${proximas.length})`   },
           { id: 'historial', label: `Historial (${historial.length})` },
           { id: 'notas',     label: `Notas (${notas.length})`         },
         ].map(t => (
@@ -191,6 +205,7 @@ export function ExpedienteView({ pacienteId, onBack }) {
         ))}
       </div>
 
+      {/* ── Tab: Próximas ───────────────────────────────────────────── */}
       {tab === 'proximas' && (
         <section className="exp-card">
           {proximas.length === 0
@@ -205,6 +220,7 @@ export function ExpedienteView({ pacienteId, onBack }) {
         </section>
       )}
 
+      {/* ── Tab: Historial ──────────────────────────────────────────── */}
       {tab === 'historial' && (
         <section className="exp-card">
           {historial.length === 0
@@ -219,11 +235,16 @@ export function ExpedienteView({ pacienteId, onBack }) {
         </section>
       )}
 
+      {/* ── Tab: Notas clínicas ──────────────────────────────────────── */}
       {tab === 'notas' && (
         <section className="exp-card">
+
+          {/* Formulario nueva nota */}
           <div className="nota-form">
-            <select value={nuevaNota.citaId}
-              onChange={e => setNuevaNota(n => ({ ...n, citaId: e.target.value }))}>
+            <select
+              value={nuevaNota.citaId}
+              onChange={e => setNuevaNota(n => ({ ...n, citaId: e.target.value }))}
+            >
               <option value="">— Nota general (sin cita) —</option>
               {citas.map(c => (
                 <option key={c.id} value={c.id}>
@@ -233,24 +254,38 @@ export function ExpedienteView({ pacienteId, onBack }) {
                 </option>
               ))}
             </select>
-            <textarea rows={3}
-              placeholder="Escribe una nota clínica…"
+
+            {/* ← Editor rico en lugar del textarea */}
+            <NotaEditor
               value={nuevaNota.contenido}
-              onChange={e => setNuevaNota(n => ({ ...n, contenido: e.target.value }))} />
-            <button className="btn-primary" onClick={handleSaveNota}>
-              Agregar nota
+              onChange={contenido => setNuevaNota(n => ({ ...n, contenido }))}
+            />
+
+            <button
+              className="btn-primary"
+              onClick={handleSaveNota}
+              disabled={savingNota}
+            >
+              {savingNota ? 'Guardando…' : 'Agregar nota'}
             </button>
           </div>
 
+          {/* Lista de notas guardadas */}
           {notas.length === 0
             ? <p className="exp-empty">Sin notas registradas.</p>
             : notas.map(nota => (
                 <div key={nota.id} className="nota-item">
                   <div className="nota-meta">
-                    <span>{new Date(nota.fecha).toLocaleDateString('es-MX', {
-                      day: '2-digit', month: 'short', year: 'numeric',
-                      hour: '2-digit', minute: '2-digit',
-                    })}</span>
+                    <span>
+                      {new Date(nota.fecha).toLocaleDateString('es-MX', {
+                        day: '2-digit', month: 'short', year: 'numeric',
+                      })} {new Date(nota.fecha).toLocaleTimeString('es-MX', {
+                        hour: '2-digit', minute: '2-digit',
+                      })}
+                    </span>
+                    {nota.terapeuta_nombre && (
+                      <span className="nota-cita-ref">· {nota.terapeuta_nombre}</span>
+                    )}
                     {nota.cita_id && (
                       <span className="nota-cita-ref">
                         · cita del {new Date(
@@ -259,12 +294,17 @@ export function ExpedienteView({ pacienteId, onBack }) {
                       </span>
                     )}
                   </div>
-                  <p className="nota-contenido">{nota.contenido}</p>
+                  {/* ← Renderiza HTML guardado por el editor */}
+                  <div
+                    className="nota-contenido nota-render"
+                    dangerouslySetInnerHTML={{ __html: nota.contenido }}
+                  />
                 </div>
               ))
           }
         </section>
       )}
+
     </div>
   );
 }

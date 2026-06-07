@@ -22,7 +22,7 @@ export function getPermisos(usuario) {
     editarTerapeutas:   rol === 'admin',
 
     // Dashboard / reportes
-    verDashboard:       rol === 'admin',
+    verDashboard:       rol === 'admin' || rol === 'terapeuta',
 
     // Solo el propio perfil para terapeuta
     esTerapeuta:        rol === 'terapeuta',

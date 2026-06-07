@@ -18,7 +18,7 @@ export function TerapeutasList({ onSelectTerapeuta }) {
   const [busqueda,   setBusqueda]   = useState('');
   const [loading,    setLoading]    = useState(true);
   const [showForm,   setShowForm]   = useState(false);
-  const [form,       setForm]       = useState({ nombre: '', especialidad: '', telefono: '' });
+  const [form,       setForm]       = useState({ nombre: '', especialidad: '', telefono: '', email: '', password: '' });
   const [saving,     setSaving]     = useState(false);
   const [error,      setError]      = useState('');
 
@@ -50,11 +50,13 @@ export function TerapeutasList({ onSelectTerapeuta }) {
         method: 'POST',
         body: JSON.stringify({
           nombre:       form.nombre.trim(),
+          email:        form.email.trim() || null,
+          password:     form.password.trim() || null,
           especialidad: form.especialidad.trim() || null,
           telefono:     form.telefono.trim()     || null,
         }),
       });
-      setForm({ nombre: '', especialidad: '', telefono: '' });
+      setForm({ nombre: '', especialidad: '', telefono: '', email: '', password: '' });
       setShowForm(false);
       await load();
       onSelectTerapeuta(terapeuta.id); // ir directo a horarios
@@ -90,12 +92,14 @@ export function TerapeutasList({ onSelectTerapeuta }) {
           <div className="ter-form-row">
             {[
               { key: 'nombre',       label: 'Nombre',       placeholder: 'Dr. Martínez'        },
+              { key: 'email',        label: 'Email',        placeholder: 'correo@ejemplo.com'  },
+              { key: 'password',     label: 'Contraseña',   placeholder: 'Opcional, se usa por defecto si queda vacía' },
               { key: 'especialidad', label: 'Especialidad', placeholder: 'Psicología clínica'  },
               { key: 'telefono',     label: 'Teléfono',     placeholder: '664-000-0000'         },
             ].map(({ key, label, placeholder }) => (
               <label key={key}>{label}
                 <input
-                  type="text"
+                  type={key === 'telefono' ? 'tel' : key === 'email' ? 'email' : key === 'password' ? 'password' : 'text'}
                   placeholder={placeholder}
                   value={form[key]}
                   onChange={e => setForm(f => ({ ...f, [key]: e.target.value }))}
@@ -131,6 +135,7 @@ export function TerapeutasList({ onSelectTerapeuta }) {
               <div className="ter-info">
                 <span className="ter-nombre">{t.nombre}</span>
                 <span className="ter-sub">{t.especialidad || '—'}</span>
+                <span className="ter-sub">{t.email || '—'}</span>
                 <span className="ter-sub">{t.telefono     || '—'}</span>
               </div>
               <div className="ter-right">

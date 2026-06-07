@@ -22,26 +22,30 @@ export const authService = {
   },
 
   // ── Login ────────────────────────────────────────────────────────
-async login(email, password) {
-  const res = await fetch(`${API_URL}/auth/login`, {
-    method:      'POST',
-    headers:     { 'Content-Type': 'application/json' },
-    credentials: 'include',
-    body:        JSON.stringify({ email, password }),
-  });
-  if (!res.ok) {
-    const err = await res.json();
-    throw new Error(err.error || 'Credenciales incorrectas');
-  }
-  const data = await res.json();
+  async login(email, password) {
+    const res = await fetch(`${API_URL}/auth/login`, {
+      method:      'POST',
+      headers:     { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body:        JSON.stringify({ email, password }),
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || 'Credenciales incorrectas');
+    }
+    const data = await res.json();
     _accessToken = data.accessToken;
-    // usuario en localStorage está bien — no es sensible
-    localStorage.setItem('usuario', JSON.stringify(data.usuario));
+    let usuario = data.usuario;
+    if (!usuario) {
+      const meData = await this.me();
+      usuario = meData.usuario;
+    }
+    localStorage.setItem('usuario', JSON.stringify(usuario));
     try {
-      window.dispatchEvent(new CustomEvent('auth:login', { detail: data.usuario }));
+      window.dispatchEvent(new CustomEvent('auth:login', { detail: usuario }));
     } catch (e) { /* no-op en entornos sin window */ }
     return data;
-},
+  },
 
   // ── Logout ───────────────────────────────────────────────────────
   async logout() {
@@ -77,7 +81,10 @@ async login(email, password) {
       const data = await res.json();
       _accessToken  = data.accessToken;
       _refreshToken = data.refreshToken ?? _refreshToken;
-      window.__token = data.accessToken; 
+      window.__token = data.accessToken;
+      if (data.usuario) {
+        localStorage.setItem('usuario', JSON.stringify(data.usuario));
+      }
       return data.accessToken;
     })
     .finally(() => { _refreshPromise = null; });
@@ -117,6 +124,20 @@ async login(email, password) {
     }
 
     return res;
+  },
+
+  // ── Auth info helper ─────────────────────────────────────────────
+  async me() {
+    const res = await fetch(`${API_URL}/auth/me`, {
+      method:      'GET',
+      headers:     this._authHeaders(),
+      credentials: 'include',
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || 'No autenticado');
+    }
+    return res.json();
   },
 
   // ── Helpers ──────────────────────────────────────────────────────

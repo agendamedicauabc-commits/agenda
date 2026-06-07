@@ -62,6 +62,7 @@ export function TerapeutaDetalle({ terapeutaId, onBack }) {
       setTerapeuta(ter);
       setForm({
         nombre:       ter.nombre       ?? '',
+        email:        ter.email        ?? '',
         especialidad: ter.especialidad ?? '',
         telefono:     ter.telefono     ?? '',
       });
@@ -237,6 +238,7 @@ export function TerapeutaDetalle({ terapeutaId, onBack }) {
             <div className="td-form">
               {[
                 { key: 'nombre',       label: 'Nombre',       type: 'text' },
+                { key: 'email',        label: 'Email',        type: 'email' },
                 { key: 'especialidad', label: 'Especialidad', type: 'text' },
                 { key: 'telefono',     label: 'Teléfono',     type: 'tel'  },
               ].map(({ key, label, type }) => (
@@ -256,6 +258,7 @@ export function TerapeutaDetalle({ terapeutaId, onBack }) {
             <div className="td-datos">
               {[
                 { label: 'Nombre',       value: terapeuta.nombre       },
+                { label: 'Email',        value: terapeuta.email        },
                 { label: 'Especialidad', value: terapeuta.especialidad },
                 { label: 'Teléfono',     value: terapeuta.telefono     },
                 { label: 'Creado',       value: terapeuta.created_at

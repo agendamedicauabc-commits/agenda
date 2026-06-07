@@ -1,7 +1,8 @@
 const bcrypt   = require('bcrypt');
 const { pool } = require('../db/client');
-function sendTokens(reply, accessToken, refreshToken) {
+function sendTokens(reply, accessToken, refreshToken, usuario = null) {
   const isProd = process.env.NODE_ENV === 'production';
+  const body = { accessToken, ...(usuario ? { usuario } : {}) };
 
   if (isProd) {
     reply.setCookie('refreshToken', refreshToken, {
@@ -11,11 +12,11 @@ function sendTokens(reply, accessToken, refreshToken) {
       maxAge:   30 * 24 * 60 * 60,
       path:     '/',
     });
-    return reply.send({ accessToken });
+    return reply.send(body);
   }
 
   // En desarrollo: ambos tokens en el body
-  return reply.send({ accessToken, refreshToken });
+  return reply.send({ ...body, refreshToken });
 }
 module.exports = async function authRoutes(fastify) {
 
@@ -100,7 +101,7 @@ module.exports = async function authRoutes(fastify) {
        VALUES ($1, $2, $3)`,
       [usuario.id, tokenHash, expiresAt]
     );
-return sendTokens(reply, accessToken, refreshToken);
+    return sendTokens(reply, accessToken, refreshToken, usuario);
   });
 
   // ── POST /auth/refresh ────────────────────────────────────────────
@@ -158,7 +159,7 @@ if (!refreshToken) {
     );
 
 
-    return sendTokens(reply, newAccessToken, newRefreshToken);
+    return sendTokens(reply, newAccessToken, newRefreshToken, usuario.rows[0]);
   });
 
   // ── POST /auth/logout ─────────────────────────────────────────────
