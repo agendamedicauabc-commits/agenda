@@ -1,0 +1,143 @@
+.navbar-container {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  width: 100%;
+  background: #ffffff;
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.06);
+  display: flex;
+  flex-direction: column;
+}
+
+/* Primera fila: Título */
+.navbar-title-row {
+  width: 100%;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+}
+
+.navbar-title {
+  flex-shrink: 0;
+}
+
+.navbar-title h1 {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+  color: var(--text-primary);
+  white-space: nowrap;
+  margin: 0;
+}
+
+/* Segunda fila: Navegación + Usuario */
+.navbar-nav-row {
+  width: 100%;
+  height: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 20px;
+  min-height: 52px;
+}
+
+.navbar-nav {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  flex: 1;
+  overflow-x: auto;
+}
+
+.navbar-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  border-radius: 8px;
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+  height: 32px;
+  display: flex;
+  align-items: center;
+}
+
+.navbar-btn:hover {
+  background: #f0f2ff;
+  color: var(--primary);
+}
+
+.navbar-btn.active {
+  background: #eef2ff;
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.navbar-user-section {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.navbar-user-email {
+  font-size: 13px;
+  color: var(--text-secondary);
+  padding: 4px 10px;
+  background: var(--background);
+  border-radius: 6px;
+  white-space: nowrap;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+
+.navbar-logout-btn {
+  border: none;
+  background: var(--error-text);
+  color: white;
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+  height: 32px;
+}
+
+.navbar-logout-btn:hover {
+  opacity: 0.88;
+  box-shadow: 0 2px 8px rgba(190, 18, 60, 0.2);
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .navbar-title-row {
+    padding: 10px 12px;
+  }
+
+  .navbar-nav-row {
+    padding: 0 12px;
+    gap: 8px;
+    min-height: 48px;
+  }
+
+  .navbar-btn {
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+
+  .navbar-user-email {
+    display: none;
+  }
+}

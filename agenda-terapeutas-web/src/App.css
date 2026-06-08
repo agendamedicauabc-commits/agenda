@@ -12,7 +12,6 @@
   --error-text:    #be123c;
   --shadow:        0 10px 30px rgba(15, 23, 42, 0.06);
   --radius:        24px;
-  --header-height: 56px;
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -28,7 +27,6 @@ body {
 
 #root { min-height: 100vh; }
 
-/* ── Layout principal ─────────────────────────────────────────────── */
 .app-container {
   width: 100%;
   min-height: 100vh;
@@ -36,127 +34,23 @@ body {
   flex-direction: column;
 }
 
-/* ── Header — barra pegada al borde superior ─────────────────────── */
-.app-header {
-  position: sticky;
-  top: 0;
-  z-index: 100;
-  width: 100%;
-  height: var(--header-height);
-  background: #ffffff;
-  border-bottom: 1px solid var(--border);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 0 20px;
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.06);
-}
-
-.header-left {
-  flex-shrink: 0;
-}
-
-.app-header h1 {
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: -0.3px;
-  color: var(--text-primary);
-  white-space: nowrap;
-}
-
-/* ── Nav central ─────────────────────────────────────────────────── */
-.app-nav {
-  display: flex;
-  gap: 2px;
-  align-items: center;
-  flex: 1;
-  justify-content: center;
-  overflow-x: auto;
-}
-
-.nav-btn {
-  border: none;
-  background: transparent;
-  color: var(--text-secondary);
-  border-radius: 8px;
-  padding: 6px 14px;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all .15s ease;
-  white-space: nowrap;
-  height: 32px;
-  display: flex;
-  align-items: center;
-}
-
-.nav-btn:hover {
-  background: #f0f2ff;
-  color: var(--primary);
-}
-
-.nav-btn.active {
-  background: #eef2ff;
-  color: var(--primary);
-  font-weight: 600;
-}
-
-/* ── Header derecha ──────────────────────────────────────────────── */
-.header-right {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-shrink: 0;
-}
-
-.user-email {
-  font-size: 13px;
-  color: var(--text-secondary);
-  padding: 4px 10px;
-  background: var(--background);
-  border-radius: 6px;
-  white-space: nowrap;
-  max-width: 200px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.logout-btn {
-  border: none;
-  background: var(--error-text);
-  color: white;
-  border-radius: 8px;
-  padding: 6px 12px;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all .15s ease;
-  white-space: nowrap;
-  height: 32px;
-}
-
 .logout-btn:hover {
   opacity: 0.88;
   box-shadow: 0 2px 8px rgba(190, 18, 60, 0.2);
 }
 
-/* ── Contenido principal — ocupa todo el ancho ───────────────────── */
 .app-main {
   flex: 1;
   width: 100%;
   padding: 24px;
 }
 
-/* ── Tarjetas de sección ─────────────────────────────────────────── */
 .form-section,
 .list-section {
   background: var(--surface);
-  border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 24px;
   margin-bottom: 20px;
-  box-shadow: var(--shadow);
 }
 
 .form-section h2,
@@ -167,7 +61,6 @@ body {
   color: var(--text-primary);
 }
 
-/* ── Formularios ─────────────────────────────────────────────────── */
 .form-section form {
   display: flex;
   flex-direction: column;
@@ -226,8 +119,27 @@ body {
   background: var(--primary-hover);
   transform: translateY(-1px);
 }
+/* Ajustar los labels internos del formulario para que no hereden texto gigante */
+.form-section label span {
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  margin-bottom: 2px;
+}
 
-/* ── Listas ──────────────────────────────────────────────────────── */
+/* Darle consistencia al input tipo date */
+.form-section input[type="date"] {
+  font-family: inherit;
+  color: var(--text-primary);
+}
+
+/* Estilo para cuando el botón está guardando/deshabilitado */
+.form-section button:disabled {
+  background: var(--text-secondary);
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
 .list-section ul {
   list-style: none;
   display: flex;
@@ -254,7 +166,6 @@ body {
 .list-section li strong { font-size: 15px; }
 .list-section li span  { color: var(--text-secondary); font-size: 13px; }
 
-/* ── Mensajes de estado ──────────────────────────────────────────── */
 .status {
   padding: 10px 14px;
   border-radius: 10px;
@@ -265,7 +176,6 @@ body {
 .status.success { background: var(--success-bg); color: var(--success-text); }
 .status.error   { background: var(--error-bg);   color: var(--error-text);   }
 
-/* ── Loading ─────────────────────────────────────────────────────── */
 .loading {
   display: flex;
   align-items: center;
@@ -275,7 +185,6 @@ body {
   color: var(--text-secondary);
 }
 
-/* ── Cards genéricas ─────────────────────────────────────────────── */
 .card {
   background: white;
   border: 1px solid var(--border);
@@ -284,7 +193,6 @@ body {
   box-shadow: var(--shadow);
 }
 
-/* ── Tablas ──────────────────────────────────────────────────────── */
 table { width: 100%; border-collapse: collapse; }
 
 th {
@@ -301,7 +209,6 @@ td {
   font-size: 13px;
 }
 
-/* ── Botones secundarios ─────────────────────────────────────────── */
 .btn-secondary {
   border: 1px solid var(--border);
   background: white;
@@ -315,7 +222,6 @@ td {
 
 .btn-secondary:hover { background: #f8fafc; }
 
-/* ── Layout pacientes ────────────────────────────────────────────── */
 .pacientes-layout {
   display: grid;
   grid-template-columns: 300px 1fr;
@@ -325,12 +231,11 @@ td {
 
 .paciente-form-card {
   position: sticky;
-  top: calc(var(--header-height) + 24px);
+  top: 24px;
 }
 
 .paciente-list-area { min-width: 0; }
 
-/* ── Responsive ──────────────────────────────────────────────────── */
 @media (max-width: 1024px) {
   .app-main { padding: 16px; }
   .pacientes-layout { grid-template-columns: 1fr; }

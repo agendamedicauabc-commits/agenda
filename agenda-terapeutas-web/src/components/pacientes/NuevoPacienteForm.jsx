@@ -25,9 +25,9 @@ export function NuevoPacienteForm({ onCreado, onCancelar, compact = false }) {
         fecha_nacimiento: form.fecha_nacimiento       || null,
         notas_generales:  form.notas_generales.trim() || null,
       });
-      setStatus('Paciente guardado');
+      setStatus('¡Paciente guardado con éxito!');
       setForm({ nombre: '', email: '', telefono: '', fecha_nacimiento: '', notas_generales: '' });
-      onCreado?.(paciente); // notifica al padre con el paciente creado
+      onCreado?.(paciente);
     } catch (e) {
       setError(e.message ?? 'Error al guardar el paciente');
     } finally {
@@ -40,47 +40,67 @@ export function NuevoPacienteForm({ onCreado, onCancelar, compact = false }) {
     onChange: e => setForm(f => ({ ...f, [key]: e.target.value })),
   });
 
+  // Si es compacto no envuelve en la tarjeta principal, de lo contrario usa las clases globales
+  const containerClass = compact ? "" : "form-section paciente-form-card";
+
   return (
-    <div style={compact ? {} : {
-      background: '#fff', border: '1px solid #eee',
-      borderRadius: 10, padding: '1.25rem',
-    }}>
-      {!compact && <h3 style={{ margin: '0 0 1rem' }}>Nuevo paciente</h3>}
+    <div className={containerClass}>
+      {!compact && <h2>Nuevo paciente</h2>}
 
-      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-        <input
-          type="text"
-          placeholder="Nombre completo *"
-          required
-          {...field('nombre')}
-        />
-        <input
-          type="email"
-          placeholder="Email"
-          {...field('email')}
-        />
-        <input
-          type="tel"
-          placeholder="Teléfono"
-          {...field('telefono')}
-        />
-        <input
-          type="date"
-          title="Fecha de nacimiento"
-          {...field('fecha_nacimiento')}
-        />
-        <textarea
-          placeholder="Notas generales"
-          rows={compact ? 2 : 3}
-          {...field('notas_generales')}
-        />
+      <form onSubmit={handleSubmit}>
+        <label>
+          <span>Nombre completo *</span>
+          <input
+            type="text"
+            placeholder="Ej. María Pérez"
+            required
+            {...field('nombre')}
+          />
+        </label>
 
-        {error  && <p style={{ color: '#c0392b', fontSize: 13, margin: 0 }}>{error}</p>}
-        {status && <p style={{ color: '#0F6E56', fontSize: 13, margin: 0 }}>{status}</p>}
+        <label>
+          <span>Correo electrónico</span>
+          <input
+            type="email"
+            placeholder="ejemplo@correo.com"
+            {...field('email')}
+          />
+        </label>
 
-        <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '14px' }}>
+          <label>
+            <span>Teléfono</span>
+            <input
+              type="tel"
+              placeholder="664 123 4567"
+              {...field('telefono')}
+            />
+          </label>
+
+          <label>
+            <span>Fecha de nacimiento</span>
+            <input
+              type="date"
+              {...field('fecha_nacimiento')}
+            />
+          </label>
+        </div>
+
+        <label>
+          <span>Notas generales</span>
+          <textarea
+            placeholder="Alergias, antecedentes o comentarios importantes..."
+            rows={compact ? 2 : 3}
+            {...field('notas_generales')}
+          />
+        </label>
+
+        {error  && <div className="status error">{error}</div>}
+        {status && <div className="status success">{status}</div>}
+
+        <div style={{ display: 'flex', gap: '10px', marginTop: '8px', justifyContent: 'flex-end' }}>
           {onCancelar && (
-            <button type="button" className="btn-secondary" onClick={onCancelar}>
+            <button type="button" className="btn-secondary" onClick={onCancelar} style={{ width: 'auto' }}>
               Cancelar
             </button>
           )}
